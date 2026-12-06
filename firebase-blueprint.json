@@ -1,0 +1,728 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "grantedBy", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Anime collectible figure listed in the Daniels Toys storefront catalog.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "franchise": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "line": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "scale": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "heightCm": {
+          "type": "number"
+        },
+        "material": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "priceMxn": {
+          "type": "number"
+        },
+        "originalPriceMxn": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "number"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "conditionTag": {
+          "type": "string",
+          "enum": ["", "Nuevo", "Últimas piezas", "Preventa", "Edición limitada"],
+          "maxLength": 32
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 800
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "franchise",
+        "line",
+        "scale",
+        "heightCm",
+        "material",
+        "priceMxn",
+        "originalPriceMxn",
+        "stock",
+        "imageUrl",
+        "conditionTag",
+        "description",
+        "featured",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductImage": {
+      "title": "ProductImage",
+      "description": "Compressed WebP/JPEG catalog image thumbnail stored separately from Product documents so public list queries stay small.",
+      "type": "object",
+      "properties": {
+        "productSku": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png"],
+          "maxLength": 24
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 250000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["productSku", "mimeType", "dataUrl", "createdAt", "updatedAt"]
+    },
+    "UserRoot": {
+      "title": "UserRoot",
+      "description": "Minimal non-PII parent anchor document for a signed-in collector.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "active", "createdAt", "updatedAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Display name and avatar stored separately from private PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "photoUrl", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing contact details and saved shipping address.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "recipientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 25
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "postalCode": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{0,10}$"
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Once true, personal data is read-only for the user and can only be modified by authorized developers/admins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "recipientName",
+        "phone",
+        "address",
+        "city",
+        "state",
+        "postalCode",
+        "locked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Persistent shopping cart item scoped to a specific user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["estandar", "protector"],
+          "maxLength": 24
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitPriceMxn": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "productId",
+        "variant",
+        "quantity",
+        "unitPriceMxn",
+        "name",
+        "imageUrl",
+        "updatedAt"
+      ]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "Saved favorite figure reference scoped to a specific user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "productId", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer purchase order with isolated shipping info and status timeline.",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^DT-[A-Z0-9]{4,12}$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "packing", "shipped", "delivered", "cancelled"],
+          "maxLength": 20
+        },
+        "subtotalMxn": {
+          "type": "number"
+        },
+        "shippingCostMxn": {
+          "type": "number"
+        },
+        "discountMxn": {
+          "type": "number"
+        },
+        "totalMxn": {
+          "type": "number"
+        },
+        "couponCode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "shippingMethod": {
+          "type": "string",
+          "enum": ["estandar", "express", "recoleccion"],
+          "maxLength": 24
+        },
+        "shippingZone": {
+          "type": "string",
+          "enum": ["cdmx", "centro", "norte_sur", "extendida"],
+          "maxLength": 24
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 25
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "postalCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4,10}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["contra_entrega", "transferencia", "tarjeta"],
+          "maxLength": 24
+        },
+        "trackingCode": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderCode",
+        "userId",
+        "status",
+        "subtotalMxn",
+        "shippingCostMxn",
+        "discountMxn",
+        "totalMxn",
+        "couponCode",
+        "itemCount",
+        "itemsSummary",
+        "shippingMethod",
+        "shippingZone",
+        "recipientName",
+        "phone",
+        "address",
+        "city",
+        "state",
+        "postalCode",
+        "paymentMethod",
+        "trackingCode",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Individual line item inside an order subcollection, written atomically with the parent order.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["estandar", "protector"],
+          "maxLength": 24
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitPriceMxn": {
+          "type": "number"
+        },
+        "lineTotalMxn": {
+          "type": "number"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "productId",
+        "name",
+        "variant",
+        "quantity",
+        "unitPriceMxn",
+        "lineTotalMxn",
+        "imageUrl"
+      ]
+    },
+    "CustomRequest": {
+      "title": "CustomRequest",
+      "description": "Custom anime figure import request (bajo pedido) submitted by a verified collector, quoted and managed by admins.",
+      "type": "object",
+      "properties": {
+        "requestCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "pattern": "^BP-[A-Z0-9]{4,12}$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reviewing", "quoted", "approved", "ordered", "arrived", "cancelled"],
+          "maxLength": 20
+        },
+        "characterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "animeSeries": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "brandLine": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "scaleOrSize": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "editionPreference": {
+          "type": "string",
+          "enum": ["original_jp", "licenciada", "cualquiera"],
+          "maxLength": 24
+        },
+        "wantProtector": {
+          "type": "boolean"
+        },
+        "maxBudgetUsd": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "referenceUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://.+)$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 25
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "province": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "quotedPriceUsd": {
+          "type": "number"
+        },
+        "estimatedWeeks": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "requestCode",
+        "userId",
+        "status",
+        "characterName",
+        "animeSeries",
+        "brandLine",
+        "scaleOrSize",
+        "editionPreference",
+        "wantProtector",
+        "maxBudgetUsd",
+        "quantity",
+        "referenceUrl",
+        "notes",
+        "contactName",
+        "phone",
+        "city",
+        "province",
+        "quotedPriceUsd",
+        "estimatedWeeks",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Stores verified administrator UIDs for catalog and order management."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public anime figure catalog readable by all shoppers and writable only by admins."
+    },
+    "/productImages/{imageId}": {
+      "schema": { "$ref": "#/entities/ProductImage" },
+      "description": "Compressed catalog figure images (no PII), fetched individually by exact ID via get; bulk list and writes restricted strictly to admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserRoot" },
+      "description": "Minimal non-PII user root anchor for Master Gate verification of user subcollections."
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Non-sensitive user display profile (docId: public)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII document with email, phone, and shipping address (docId: info)."
+    },
+    "/users/{userId}/cart/{itemId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Persistent shopping cart line items owned by userId."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistItem" },
+      "description": "Favorite anime figure references owned by userId."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing shipping PII, restricted strictly to order owner or admin."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items subcollection created atomically with its parent order."
+    },
+    "/customRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CustomRequest" },
+      "description": "Custom figure import requests (bajo pedido) containing contact PII, strictly readable only by request owner or admin."
+    }
+  }
+}

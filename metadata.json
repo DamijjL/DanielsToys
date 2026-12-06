@@ -1,0 +1,6 @@
+{
+  "name": "Daniels Toys",
+  "description": "Tienda en línea de figuras coleccionables de anime con catálogo interactivo, carrito, cálculo de envíos y seguimiento de pedidos en Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

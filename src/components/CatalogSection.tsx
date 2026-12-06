@@ -1,0 +1,349 @@
+import { useMemo, useState } from 'react';
+import { ArrowRight, Heart, PackageSearch, Search, Settings2, SlidersHorizontal, X } from 'lucide-react';
+import type { Product } from '../types/store';
+import { ProductCard } from './ProductCard';
+
+interface CatalogSectionProps {
+  products: Product[];
+  loading: boolean;
+  wishlist: string[];
+  onToggleWishlist: (productId: string) => void;
+  onSelectProduct: (product: Product) => void;
+  onQuickAdd: (product: Product) => void;
+  isAdmin: boolean;
+  onOpenAdmin: () => void;
+  onRequestCustom?: (prefillQuery?: string) => void;
+  initialOnlyFavorites?: boolean;
+  id?: string;
+}
+
+type SortKey = 'featured' | 'price_asc' | 'price_desc' | 'height_desc' | 'name_asc';
+
+export function CatalogSection({
+  products,
+  loading,
+  wishlist,
+  onToggleWishlist,
+  onSelectProduct,
+  onQuickAdd,
+  isAdmin,
+  onOpenAdmin,
+  onRequestCustom,
+  initialOnlyFavorites = false,
+  id = 'catalogo',
+}: CatalogSectionProps) {
+  const [queryText, setQueryText] = useState('');
+  const [selectedFranchise, setSelectedFranchise] = useState<string>('Todas');
+  const [sortBy, setSortBy] = useState<SortKey>('featured');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(initialOnlyFavorites);
+
+  const franchiseTabs = useMemo(() => {
+    const unique = new Map<string, string>();
+    products.forEach((p) => {
+      const label = p.franchise.trim();
+      if (!label) return;
+      const key = label.toLowerCase();
+      if (!unique.has(key)) unique.set(key, label);
+    });
+    return Array.from(unique.values()).sort((a, b) =>
+      a.localeCompare(b, 'es', { sensitivity: 'base' }),
+    );
+  }, [products]);
+
+  const activeFranchise =
+    selectedFranchise === 'Todas' || franchiseTabs.includes(selectedFranchise)
+      ? selectedFranchise
+      : 'Todas';
+
+  const filtered = useMemo(() => {
+    const q = queryText.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (
+        activeFranchise !== 'Todas' &&
+        p.franchise.trim().toLowerCase() !== activeFranchise.toLowerCase()
+      ) {
+        return false;
+      }
+      if (onlyInStock && p.stock <= 0) return false;
+      if (onlyFavorites && !wishlist.includes(p.id)) return false;
+      if (q) {
+        const hay = `${p.name} ${p.franchise} ${p.line} ${p.sku} ${p.scale}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...list];
+    switch (sortBy) {
+      case 'price_asc':
+        sorted.sort((a, b) => a.priceMxn - b.priceMxn);
+        break;
+      case 'price_desc':
+        sorted.sort((a, b) => b.priceMxn - a.priceMxn);
+        break;
+      case 'height_desc':
+        sorted.sort((a, b) => b.heightCm - a.heightCm);
+        break;
+      case 'name_asc':
+        sorted.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        break;
+      default:
+        sorted.sort((a, b) => Number(b.featured) - Number(a.featured) || a.sku.localeCompare(b.sku));
+        break;
+    }
+    return sorted;
+  }, [products, queryText, activeFranchise, sortBy, onlyInStock, onlyFavorites, wishlist]);
+
+  const hasFilters =
+    queryText.trim() !== '' ||
+    activeFranchise !== 'Todas' ||
+    onlyInStock ||
+    onlyFavorites;
+
+  const resetFilters = () => {
+    setQueryText('');
+    setSelectedFranchise('Todas');
+    setOnlyInStock(false);
+    setOnlyFavorites(false);
+    setSortBy('featured');
+  };
+
+  return (
+    <section id={id} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#1f4794]">
+        <div>
+          <p className="text-xs font-semibold text-[#6cc4ff] tracking-wide mb-1.5">
+            Colección disponible
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#e8f4ff] tracking-tight">
+            Catálogo de figuras
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-4 text-sm text-[#98c0eb]">
+          <span className="tabular-nums">
+            {filtered.length} {filtered.length === 1 ? 'figura' : 'figuras'}
+          </span>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2a5ab3] bg-[#0c2861] hover:border-[#6cc4ff] text-xs font-semibold text-[#e8f4ff] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              <span>Administrar</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <div className="py-6 space-y-4">
+        <div className="flex flex-col md:flex-row gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7fa9d9]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              placeholder="Buscar figura, serie, línea o SKU..."
+              aria-label="Buscar figuras en el catálogo"
+              className="w-full h-11 pl-10 pr-10 rounded-lg bg-[#0c2861] border border-[#2554ab] text-sm text-[#e8f4ff] placeholder:text-[#7fa9d9] focus:border-[#6cc4ff]"
+            />
+            {queryText && (
+              <button
+                type="button"
+                onClick={() => setQueryText('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#8eb8e8] hover:text-[#e8f4ff] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Sort & Stock Controls */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+            <div className="relative flex items-center flex-1 sm:flex-initial">
+              <SlidersHorizontal
+                className="pointer-events-none absolute left-3 w-3.5 h-3.5 text-[#7fa9d9]"
+                aria-hidden="true"
+              />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                aria-label="Ordenar figuras"
+                className="w-full sm:w-auto h-11 pl-9 pr-8 rounded-lg bg-[#0c2861] border border-[#2554ab] text-sm text-[#e8f4ff] cursor-pointer"
+              >
+                <option value="featured">Destacadas</option>
+                <option value="price_asc">Menor precio</option>
+                <option value="price_desc">Mayor precio</option>
+                <option value="height_desc">Mayor altura</option>
+                <option value="name_asc">Nombre A–Z</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyInStock((v) => !v)}
+              aria-pressed={onlyInStock}
+              className={`h-11 px-3.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onlyInStock
+                  ? 'bg-[#1761db] border-[#6cc4ff] text-[#e8f4ff]'
+                  : 'bg-[#0c2861] border-[#2554ab] text-[#c3dcf8] hover:border-[#6cc4ff]'
+              }`}
+            >
+              Solo disponibles
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOnlyFavorites((v) => !v)}
+              aria-pressed={onlyFavorites}
+              className={`inline-flex items-center gap-1.5 h-11 px-3.5 rounded-lg border text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onlyFavorites
+                  ? 'bg-[#1761db] border-[#6cc4ff] text-[#e8f4ff]'
+                  : 'bg-[#0c2861] border-[#2554ab] text-[#c3dcf8] hover:border-[#6cc4ff]'
+              }`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-current' : ''}`} />
+              <span>Favoritos</span>
+              {wishlist.length > 0 && (
+                <span className="tabular-nums opacity-85">({wishlist.length})</span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Franchise Segmented Tabs */}
+        <div
+          role="tablist"
+          aria-label="Filtrar por franquicia"
+          className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+        >
+          {['Todas', ...franchiseTabs].map((franchise) => {
+            const active = activeFranchise === franchise;
+            return (
+              <button
+                key={franchise}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedFranchise(franchise)}
+                className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer ${
+                  active
+                    ? 'bg-[#1761db] text-[#e8f4ff] font-semibold ring-1 ring-[#6cc4ff]/60'
+                    : 'bg-[#0d2c69] text-[#b4d2f4] hover:bg-[#143a85] hover:text-[#e8f4ff]'
+                }`}
+              >
+                {franchise}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Product Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-xl bg-[#0c2861] border border-[#214b9b] overflow-hidden animate-pulse"
+            >
+              <div className="aspect-[4/3] bg-white/95" />
+              <div className="p-5 space-y-3">
+                <div className="h-3 w-1/2 bg-[#163a82] rounded" />
+                <div className="h-5 w-4/5 bg-[#194396] rounded" />
+                <div className="h-3 w-1/3 bg-[#163a82] rounded" />
+                <div className="pt-3 border-t border-[#1e4694] flex justify-between items-center">
+                  <div className="h-5 w-20 bg-[#194396] rounded" />
+                  <div className="h-9 w-24 bg-[#194396] rounded-lg" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl px-6 py-14 text-center">
+          <h3 className="font-display text-lg font-semibold text-[#e8f4ff] mb-1.5">
+            No encontramos figuras con esos filtros
+          </h3>
+          <p className="text-sm text-[#98c0eb] mb-5 max-w-md mx-auto">
+            {onlyFavorites && wishlist.length === 0
+              ? 'Todavía no has guardado figuras en favoritos. Toca el corazón en cualquier tarjeta para guardarla.'
+              : 'Prueba buscando otro término o limpia los filtros activos para ver todo el catálogo.'}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-4 py-2.5 rounded-lg bg-[#1761db] hover:bg-[#2270f0] text-[#e8f4ff] text-sm font-semibold transition-colors cursor-pointer"
+              >
+                Ver todo el catálogo
+              </button>
+            )}
+            {onRequestCustom && !onlyFavorites && (
+              <button
+                type="button"
+                onClick={() => onRequestCustom(queryText.trim())}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-sm font-bold transition-colors cursor-pointer"
+              >
+                <PackageSearch className="w-4 h-4" />
+                <span>
+                  {queryText.trim()
+                    ? `Pedir "${queryText.trim()}" bajo pedido`
+                    : 'Solicitar figura bajo pedido'}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+          {filtered.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              isWishlisted={wishlist.includes(product.id)}
+              onToggleWishlist={onToggleWishlist}
+              onSelect={onSelectProduct}
+              onQuickAdd={onQuickAdd}
+            />
+          ))}
+        </div>
+      )}
+
+      {onRequestCustom && (
+        <div className="mt-12 bg-[#0c2861] border border-[#224e9e] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <PackageSearch className="w-5 h-5 text-[#6cc4ff] shrink-0 mt-0.5" strokeWidth={1.75} />
+            <div>
+              <h2 className="font-display text-base font-bold text-[#e8f4ff]">
+                ¿No ves la figura que buscas?
+              </h2>
+              <p className="text-xs sm:text-sm text-[#a8caf0] mt-0.5">
+                Tráela bajo pedido a cualquier ciudad de Ecuador. Cotizamos gratis en USD.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onRequestCustom(queryText.trim())}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#4fb7ff] bg-[#082054] hover:bg-[#123780] text-[#e8f4ff] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>Solicitar bajo pedido</span>
+            <ArrowRight className="w-4 h-4 text-[#6cc4ff]" />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

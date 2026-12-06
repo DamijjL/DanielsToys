@@ -1,0 +1,1501 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import type { User } from 'firebase/auth';
+import {
+  ADMIN_BOOTSTRAP_EMAILS,
+  auth,
+  db,
+  handleFirestoreError,
+  OperationType,
+} from './firebase';
+import { DEFAULT_CATALOG } from '../data/catalog';
+import {
+  BLUEPRINT_LIMITS,
+  type AdminRecord,
+  type CartItem,
+  type ConditionTag,
+  type CustomerRecord,
+  type CustomRequest,
+  type CustomRequestStatus,
+  type EditionPreference,
+  type Franchise,
+  type Order,
+  type OrderItem,
+  type OrderStatus,
+  type PaymentMethod,
+  type Product,
+  type ProductVariant,
+  type ShippingAddress,
+  type ShippingMethod,
+  type ShippingZone,
+} from '../types/store';
+
+function tsToMs(value: unknown): number {
+  if (value instanceof Timestamp) return value.toMillis();
+  if (value && typeof value === 'object' && 'seconds' in value) {
+    const secs = (value as { seconds?: number }).seconds;
+    if (typeof secs === 'number') return secs * 1000;
+  }
+  return 0;
+}
+
+function clampStr(value: string, maxLen: number): string {
+  return value.trim().slice(0, maxLen);
+}
+
+function generateSafeId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 10).toUpperCase();
+  const time = Date.now().toString(36).toUpperCase();
+  return `${prefix}-${time}-${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+function generateOrderCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `DT-${suffix}`;
+}
+
+export function isBootstrappedDeveloper(user: User | null): boolean {
+  if (!user || !user.emailVerified || !user.email) return false;
+  return (ADMIN_BOOTSTRAP_EMAILS as readonly string[]).includes(user.email);
+}
+
+export async function checkIsAdmin(user: User | null): Promise<boolean> {
+  if (!user || !user.emailVerified) return false;
+  if (isBootstrappedDeveloper(user)) return true;
+  const path = `admins/${user.uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+export async function ensureUserDocuments(user: User): Promise<void> {
+  if (!user.emailVerified) return;
+  const uid = user.uid;
+  const rootRef = doc(db, 'users', uid);
+  const profileRef = doc(db, 'users', uid, 'profile', 'public');
+  const privateRef = doc(db, 'users', uid, 'private', 'info');
+
+  try {
+    const rootSnap = await getDoc(rootRef);
+    const batch = writeBatch(db);
+    let hasWrites = false;
+
+    if (!rootSnap.exists()) {
+      batch.set(rootRef, {
+        userId: uid,
+        active: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      hasWrites = true;
+    }
+
+    const displayName = clampStr(user.displayName || user.email?.split('@')[0] || 'Coleccionista', 100) || 'Coleccionista';
+    const photoUrl = clampStr(user.photoURL || '', 500);
+
+    if (!rootSnap.exists()) {
+      batch.set(profileRef, {
+        userId: uid,
+        displayName,
+        photoUrl,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(privateRef, {
+        userId: uid,
+        email: clampStr(user.email || '', 200),
+        recipientName: displayName,
+        phone: '',
+        address: '',
+        city: '',
+        state: '',
+        postalCode: '',
+        locked: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      hasWrites = true;
+    }
+
+    if (hasWrites) {
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+  }
+}
+
+export async function fetchPublicProducts(): Promise<{ products: Product[]; fromFirestore: boolean }> {
+  const path = 'products';
+  try {
+    const q = query(
+      collection(db, path),
+      where('active', '==', true),
+      limit(200),
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      return { products: DEFAULT_CATALOG, fromFirestore: false };
+    }
+    const items: Product[] = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        sku: String(data.sku ?? ''),
+        name: String(data.name ?? ''),
+        franchise: (data.franchise as Franchise) ?? 'Dragon Ball',
+        line: String(data.line ?? ''),
+        scale: String(data.scale ?? ''),
+        heightCm: Number(data.heightCm ?? 20),
+        material: String(data.material ?? 'PVC / ABS'),
+        priceMxn: Number(data.priceMxn ?? 0),
+        originalPriceMxn: Number(data.originalPriceMxn ?? 0),
+        stock: Number(data.stock ?? 0),
+        imageUrl: String(data.imageUrl ?? ''),
+        conditionTag: (data.conditionTag as ConditionTag) ?? '',
+        description: String(data.description ?? ''),
+        featured: Boolean(data.featured),
+        active: Boolean(data.active),
+        isLocalFallback: false,
+      };
+    });
+    return {
+      products: items.sort((a, b) => Number(b.featured) - Number(a.featured) || a.sku.localeCompare(b.sku)),
+      fromFirestore: true,
+    };
+  } catch (error) {
+    console.warn('No se pudo leer el catálogo desde Firestore, mostrando catálogo base:', error);
+    return { products: DEFAULT_CATALOG, fromFirestore: false };
+  }
+}
+
+export async function fetchAllProductsAdmin(): Promise<Product[]> {
+  const path = 'products';
+  try {
+    const q = query(collection(db, path), limit(250));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        sku: String(data.sku ?? ''),
+        name: String(data.name ?? ''),
+        franchise: (data.franchise as Franchise) ?? 'Dragon Ball',
+        line: String(data.line ?? ''),
+        scale: String(data.scale ?? ''),
+        heightCm: Number(data.heightCm ?? 20),
+        material: String(data.material ?? 'PVC / ABS'),
+        priceMxn: Number(data.priceMxn ?? 0),
+        originalPriceMxn: Number(data.originalPriceMxn ?? 0),
+        stock: Number(data.stock ?? 0),
+        imageUrl: String(data.imageUrl ?? ''),
+        conditionTag: (data.conditionTag as ConditionTag) ?? '',
+        description: String(data.description ?? ''),
+        featured: Boolean(data.featured),
+        active: Boolean(data.active),
+        isLocalFallback: false,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function seedInitialCatalogAdmin(): Promise<number> {
+  const path = 'products';
+  try {
+    const existing = await getDocs(query(collection(db, path), limit(1)));
+    if (!existing.empty) {
+      return 0;
+    }
+    const batch = writeBatch(db);
+    for (const item of DEFAULT_CATALOG) {
+      const ref = doc(db, path, item.id);
+      batch.set(ref, {
+        sku: item.sku,
+        name: item.name,
+        franchise: item.franchise,
+        line: item.line,
+        scale: item.scale,
+        heightCm: item.heightCm,
+        material: item.material,
+        priceMxn: item.priceMxn,
+        originalPriceMxn: item.originalPriceMxn,
+        stock: Math.round(item.stock),
+        imageUrl: item.imageUrl,
+        conditionTag: item.conditionTag,
+        description: item.description,
+        featured: item.featured,
+        active: item.active,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return DEFAULT_CATALOG.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export interface ProductInput {
+  id?: string;
+  sku: string;
+  name: string;
+  franchise: Franchise;
+  line: string;
+  scale: string;
+  heightCm: number;
+  material: string;
+  priceMxn: number;
+  originalPriceMxn: number;
+  stock: number;
+  imageUrl: string;
+  conditionTag: ConditionTag;
+  description: string;
+  featured: boolean;
+  active: boolean;
+}
+
+export async function saveProductAdmin(input: ProductInput, isEdit: boolean): Promise<string> {
+  const normalizedSku = clampStr(input.sku.toUpperCase().replace(/[^A-Z0-9-]/g, ''), BLUEPRINT_LIMITS.skuMax);
+  if (normalizedSku.length < 3 || !BLUEPRINT_LIMITS.skuPattern.test(normalizedSku)) {
+    throw new Error('El SKU debe tener al menos 3 caracteres (mayúsculas, números y guiones).');
+  }
+  const name = clampStr(input.name, BLUEPRINT_LIMITS.nameMax);
+  if (name.length < BLUEPRINT_LIMITS.nameMin) {
+    throw new Error('Escribe un nombre de figura válido.');
+  }
+  const franchise = clampStr(input.franchise.replace(/\s+/g, ' '), BLUEPRINT_LIMITS.franchiseMax);
+  if (franchise.length < BLUEPRINT_LIMITS.franchiseMin) {
+    throw new Error('Escribe el nombre del anime o franquicia (mínimo 2 caracteres).');
+  }
+  const description = clampStr(input.description, BLUEPRINT_LIMITS.descriptionMax);
+  if (description.length < BLUEPRINT_LIMITS.descriptionMin) {
+    throw new Error('La descripción debe tener al menos 10 caracteres.');
+  }
+  const imageUrl = clampStr(input.imageUrl, BLUEPRINT_LIMITS.imageUrlMax);
+  if (
+    !imageUrl ||
+    (!imageUrl.startsWith('https://') && !imageUrl.startsWith('http://') && !imageUrl.startsWith('/'))
+  ) {
+    throw new Error('La URL de imagen debe iniciar con https:// o /.');
+  }
+
+  const parsedPrice = Number(input.priceMxn);
+  if (!Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 100000) {
+    throw new Error('El precio USD debe ser mayor a 0 y menor o igual a 100,000.');
+  }
+  const parsedOriginalPrice = Number(input.originalPriceMxn);
+  const safeOriginalPrice =
+    Number.isFinite(parsedOriginalPrice) && parsedOriginalPrice > 0
+      ? Math.min(100000, Math.round(parsedOriginalPrice * 100) / 100)
+      : 0;
+  const parsedHeight = Number(input.heightCm);
+  const safeHeight =
+    Number.isFinite(parsedHeight) && parsedHeight > 0
+      ? Math.min(150, Math.max(0.1, Math.round(parsedHeight * 100) / 100))
+      : 20;
+  const parsedStock = Number(input.stock);
+  const safeStock =
+    Number.isFinite(parsedStock) && parsedStock >= 0
+      ? Math.min(5000, Math.floor(parsedStock))
+      : 0;
+
+  const rawLine = clampStr(input.line, BLUEPRINT_LIMITS.lineMax);
+  const rawScale = clampStr(input.scale, BLUEPRINT_LIMITS.scaleMax);
+  const rawMaterial = clampStr(input.material, BLUEPRINT_LIMITS.materialMax);
+
+  const productId = isEdit && input.id ? input.id : generateSafeId('dt-fig').toLowerCase();
+  const ref = doc(db, 'products', productId);
+
+  const payload = {
+    sku: normalizedSku,
+    name,
+    franchise,
+    line: rawLine.length >= 2 ? rawLine : 'Collector Series',
+    scale: rawScale.length >= 2 ? rawScale : 'NON-SCALE',
+    heightCm: safeHeight,
+    material: rawMaterial.length >= 2 ? rawMaterial : 'PVC y ABS',
+    priceMxn: Math.min(100000, Math.max(0.01, Math.round(parsedPrice * 100) / 100)),
+    originalPriceMxn: safeOriginalPrice,
+    stock: safeStock,
+    imageUrl,
+    conditionTag: input.conditionTag,
+    description,
+    featured: Boolean(input.featured),
+    active: Boolean(input.active),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    if (isEdit) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return productId;
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, `products/${productId}`);
+  }
+}
+
+export async function bulkUpsertProductsAdmin(
+  items: ProductInput[],
+  existingProducts: Product[],
+): Promise<{ created: number; updated: number }> {
+  if (items.length === 0) return { created: 0, updated: 0 };
+  const bySku = new Map<string, Product>();
+  existingProducts.forEach((p) => {
+    bySku.set(p.sku.trim().toUpperCase(), p);
+  });
+
+  let created = 0;
+  let updated = 0;
+  const CHUNK_SIZE = 200;
+
+  try {
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const slice = items.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const item of slice) {
+        const normalizedSku = clampStr(
+          item.sku.toUpperCase().replace(/[^A-Z0-9-]/g, ''),
+          BLUEPRINT_LIMITS.skuMax,
+        );
+        const existing = bySku.get(normalizedSku);
+        const payload = {
+          sku: normalizedSku,
+          name: clampStr(item.name, BLUEPRINT_LIMITS.nameMax),
+          franchise: clampStr(
+            item.franchise.replace(/\s+/g, ' '),
+            BLUEPRINT_LIMITS.franchiseMax,
+          ),
+          line: clampStr(item.line || 'Collector Series', BLUEPRINT_LIMITS.lineMax),
+          scale: clampStr(item.scale || 'Escala 1/8', BLUEPRINT_LIMITS.scaleMax),
+          heightCm: Math.min(150, Math.max(0.1, Number(item.heightCm) || 20)),
+          material: clampStr(item.material || 'PVC y ABS', BLUEPRINT_LIMITS.materialMax),
+          priceMxn: Math.min(
+            100000,
+            Math.max(0.01, Math.round((Number(item.priceMxn) || 1) * 100) / 100),
+          ),
+          originalPriceMxn: Math.min(
+            100000,
+            Math.max(0, Math.round((Number(item.originalPriceMxn) || 0) * 100) / 100),
+          ),
+          stock: Math.min(5000, Math.max(0, Math.floor(Number(item.stock) || 0))),
+          imageUrl: clampStr(item.imageUrl, BLUEPRINT_LIMITS.imageUrlMax),
+          conditionTag: item.conditionTag,
+          description: clampStr(item.description, BLUEPRINT_LIMITS.descriptionMax),
+          featured: Boolean(item.featured),
+          active: Boolean(item.active),
+          updatedAt: serverTimestamp(),
+        };
+
+        if (existing) {
+          batch.update(doc(db, 'products', existing.id), payload);
+          updated++;
+        } else {
+          const safeId = `dt-${normalizedSku.toLowerCase()}-${Math.random().toString(36).slice(2, 6)}`
+            .replace(/[^a-zA-Z0-9_-]/g, '')
+            .slice(0, 64);
+          batch.set(doc(db, 'products', safeId), {
+            ...payload,
+            createdAt: serverTimestamp(),
+          });
+          created++;
+        }
+      }
+      await batch.commit();
+    }
+    return { created, updated };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'products');
+  }
+}
+
+export async function bulkUpdateProductImagesAdmin(
+  updates: { id: string; imageUrl: string }[],
+): Promise<number> {
+  if (updates.length === 0) return 0;
+  let updated = 0;
+  const CHUNK_SIZE = 200;
+  try {
+    for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
+      const slice = updates.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const entry of slice) {
+        const cleanUrl = clampStr(entry.imageUrl, BLUEPRINT_LIMITS.imageUrlMax);
+        if (!cleanUrl) continue;
+        batch.update(doc(db, 'products', entry.id), {
+          imageUrl: cleanUrl,
+          updatedAt: serverTimestamp(),
+        });
+        updated++;
+      }
+      await batch.commit();
+    }
+    return updated;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'products');
+  }
+}
+
+export async function deleteProductAdmin(productId: string): Promise<void> {
+  const path = `products/${productId}`;
+  try {
+    await deleteDoc(doc(db, 'products', productId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+const FB_IMG_RE = /^\/fb-img\/([a-zA-Z0-9_-]{3,128})$/;
+const MAX_PRODUCT_IMAGE_DATAURL_LEN = 240000; // firestore.rules limit is 250000 bytes
+const productImageCache = new Map<string, string | null>();
+const productImageInflight = new Map<string, Promise<string | null>>();
+
+export function extractFirebaseImageId(url: string): string | null {
+  const match = FB_IMG_RE.exec((url || '').trim());
+  return match ? match[1] : null;
+}
+
+export async function fetchProductImageDataUrl(imageId: string): Promise<string | null> {
+  if (!imageId || !/^[a-zA-Z0-9_-]{3,128}$/.test(imageId)) return null;
+  if (productImageCache.has(imageId)) {
+    return productImageCache.get(imageId) ?? null;
+  }
+  const existing = productImageInflight.get(imageId);
+  if (existing) return existing;
+
+  const task = (async () => {
+    try {
+      const snap = await getDoc(doc(db, 'productImages', imageId));
+      if (!snap.exists()) {
+        productImageCache.set(imageId, null);
+        return null;
+      }
+      const data = snap.data() as { dataUrl?: unknown };
+      const dataUrl =
+        typeof data.dataUrl === 'string' &&
+        (data.dataUrl.startsWith('data:image/webp;base64,') ||
+          data.dataUrl.startsWith('data:image/jpeg;base64,') ||
+          data.dataUrl.startsWith('data:image/png;base64,'))
+          ? data.dataUrl
+          : null;
+      productImageCache.set(imageId, dataUrl);
+      return dataUrl;
+    } catch {
+      return null;
+    } finally {
+      productImageInflight.delete(imageId);
+    }
+  })();
+
+  productImageInflight.set(imageId, task);
+  return task;
+}
+
+function loadImageElementFromFile(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('No se pudo leer la imagen seleccionada.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function compressImageForFirestore(
+  file: File,
+): Promise<{ mimeType: 'image/webp' | 'image/jpeg'; dataUrl: string }> {
+  const img = await loadImageElementFromFile(file);
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  if (!srcW || !srcH) {
+    throw new Error('La imagen seleccionada no tiene dimensiones válidas.');
+  }
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Tu navegador no pudo procesar la imagen.');
+  }
+
+  const maxDims = [1100, 900, 760, 640, 520, 420];
+  const qualities = [0.84, 0.74, 0.64, 0.54, 0.44];
+  const mimeCandidates: ('image/webp' | 'image/jpeg')[] = ['image/webp', 'image/jpeg'];
+
+  for (const maxDim of maxDims) {
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const w = Math.max(1, Math.round(srcW * scale));
+    const h = Math.max(1, Math.round(srcH * scale));
+    canvas.width = w;
+    canvas.height = h;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    for (const mimeType of mimeCandidates) {
+      for (const quality of qualities) {
+        const dataUrl = canvas.toDataURL(mimeType, quality);
+        const expectedPrefix = `data:${mimeType};base64,`;
+        if (
+          dataUrl.startsWith(expectedPrefix) &&
+          dataUrl.length >= 30 &&
+          dataUrl.length <= MAX_PRODUCT_IMAGE_DATAURL_LEN
+        ) {
+          return { mimeType, dataUrl };
+        }
+      }
+    }
+  }
+
+  throw new Error('La imagen es demasiado pesada incluso comprimida. Prueba con otra foto más ligera.');
+}
+
+export async function uploadProductImageFileAdmin(file: File, sku: string): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Selecciona un archivo de imagen (JPG, PNG o WebP).');
+  }
+  const { mimeType, dataUrl } = await compressImageForFirestore(file);
+  const rawSku = clampStr((sku || '').toUpperCase().replace(/[^A-Z0-9-]/g, ''), BLUEPRINT_LIMITS.skuMax);
+  const safeSku = rawSku.length >= 3 ? rawSku : 'DT-FIG-IMG';
+  const imageId = generateSafeId('img').toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+
+  try {
+    await setDoc(doc(db, 'productImages', imageId), {
+      productSku: safeSku,
+      mimeType,
+      dataUrl,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    productImageCache.set(imageId, dataUrl);
+    return `/fb-img/${imageId}`;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `productImages/${imageId}`);
+  }
+}
+
+export async function fetchUserPrivateInfo(uid: string): Promise<ShippingAddress | null> {
+  const path = `users/${uid}/private/info`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      email: String(d.email ?? ''),
+      recipientName: String(d.recipientName ?? ''),
+      phone: String(d.phone ?? ''),
+      address: String(d.address ?? ''),
+      city: String(d.city ?? ''),
+      state: String(d.state ?? ''),
+      postalCode: String(d.postalCode ?? ''),
+      locked: Boolean(d.locked),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveUserPrivateInfo(uid: string, info: ShippingAddress): Promise<ShippingAddress> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== uid) {
+    throw new Error('Debes iniciar sesión para guardar tus datos.');
+  }
+  if (!currentUser.emailVerified) {
+    throw new Error('Tu cuenta de correo debe estar verificada.');
+  }
+
+  const recipientName = clampStr(info.recipientName, BLUEPRINT_LIMITS.recipientNameMax);
+  const phone = clampStr(info.phone, BLUEPRINT_LIMITS.phoneMax);
+  const address = clampStr(info.address, BLUEPRINT_LIMITS.addressMax);
+  const city = clampStr(info.city, BLUEPRINT_LIMITS.cityMax);
+  const state = clampStr(info.state, BLUEPRINT_LIMITS.stateMax);
+  const postalCode = info.postalCode.replace(/\D/g, '').slice(0, 10);
+
+  if (recipientName.length < BLUEPRINT_LIMITS.recipientNameMin) {
+    throw new Error('Ingresa el nombre completo de quien recibe.');
+  }
+  if (phone.length < BLUEPRINT_LIMITS.phoneMin) {
+    throw new Error('Ingresa un teléfono válido (mínimo 7 dígitos).');
+  }
+  if (address.length < BLUEPRINT_LIMITS.addressMin) {
+    throw new Error('Ingresa calle principal, secundaria y sector.');
+  }
+  if (city.length < BLUEPRINT_LIMITS.cityMin || state.length < BLUEPRINT_LIMITS.stateMin) {
+    throw new Error('Indica ciudad y provincia.');
+  }
+  if (!BLUEPRINT_LIMITS.postalCodePattern.test(postalCode)) {
+    throw new Error('Ingresa un código postal numérico válido (ej. 170150).');
+  }
+
+  await ensureUserDocuments(currentUser);
+
+  const path = `users/${uid}/private/info`;
+  const ref = doc(db, 'users', uid, 'private', 'info');
+
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists() && existing.data().locked === true) {
+      throw new Error(
+        'Tus datos personales ya están protegidos. Solo un desarrollador autorizado puede modificarlos.',
+      );
+    }
+
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        userId: uid,
+        email: clampStr(currentUser.email || '', 200),
+        recipientName,
+        phone: '',
+        address: '',
+        city: '',
+        state: '',
+        postalCode: '',
+        locked: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await updateDoc(ref, {
+      recipientName,
+      phone,
+      address,
+      city,
+      state,
+      postalCode,
+      locked: true,
+      updatedAt: serverTimestamp(),
+    });
+
+    return {
+      email: clampStr(currentUser.email || '', 200),
+      recipientName,
+      phone,
+      address,
+      city,
+      state,
+      postalCode,
+      locked: true,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('desarrollador autorizado')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchUserCart(uid: string): Promise<CartItem[]> {
+  const path = `users/${uid}/cart`;
+  try {
+    const q = query(
+      collection(db, path),
+      where('userId', '==', uid),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        productId: String(data.productId ?? ''),
+        name: String(data.name ?? ''),
+        variant: (data.variant as ProductVariant) === 'protector' ? 'protector' : 'estandar',
+        quantity: Math.min(BLUEPRINT_LIMITS.maxCartQty, Math.max(1, Math.floor(Number(data.quantity) || 1))),
+        unitPriceMxn: Number(data.unitPriceMxn ?? 0),
+        imageUrl: String(data.imageUrl ?? ''),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function upsertCartItemRemote(uid: string, item: CartItem): Promise<void> {
+  const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `users/${uid}/cart/${safeId}`;
+  const ref = doc(db, 'users', uid, 'cart', safeId);
+  try {
+    await setDoc(ref, {
+      userId: uid,
+      productId: item.productId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128),
+      variant: item.variant,
+      quantity: Math.min(BLUEPRINT_LIMITS.maxCartQty, Math.max(1, Math.floor(item.quantity))),
+      unitPriceMxn: Math.min(100000, Math.max(1, Number(item.unitPriceMxn))),
+      name: clampStr(item.name, BLUEPRINT_LIMITS.nameMax),
+      imageUrl: clampStr(item.imageUrl, BLUEPRINT_LIMITS.imageUrlMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function removeCartItemRemote(uid: string, itemId: string): Promise<void> {
+  const safeId = itemId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `users/${uid}/cart/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'cart', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchUserWishlist(uid: string): Promise<string[]> {
+  const path = `users/${uid}/wishlist`;
+  try {
+    const q = query(
+      collection(db, path),
+      where('userId', '==', uid),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.id);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function toggleWishlistRemote(uid: string, productId: string, shouldAdd: boolean): Promise<void> {
+  const safeId = productId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const path = `users/${uid}/wishlist/${safeId}`;
+  const ref = doc(db, 'users', uid, 'wishlist', safeId);
+  try {
+    if (shouldAdd) {
+      await setDoc(ref, {
+        userId: uid,
+        productId: safeId,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await deleteDoc(ref);
+    }
+  } catch (error) {
+    handleFirestoreError(error, shouldAdd ? OperationType.CREATE : OperationType.DELETE, path);
+  }
+}
+
+export interface CreateOrderInput {
+  items: CartItem[];
+  subtotalMxn: number;
+  shippingCostMxn: number;
+  discountMxn: number;
+  totalMxn: number;
+  couponCode: string;
+  shippingMethod: ShippingMethod;
+  shippingZone: ShippingZone;
+  paymentMethod: PaymentMethod;
+  recipientName: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  notes: string;
+  saveAddress: boolean;
+}
+
+export async function createOrderAtomic(user: User, input: CreateOrderInput): Promise<Order> {
+  if (!user.emailVerified) {
+    throw new Error('Tu cuenta de correo debe estar verificada para confirmar pedidos.');
+  }
+  if (input.items.length === 0) {
+    throw new Error('Tu carrito está vacío.');
+  }
+
+  const recipientName = clampStr(input.recipientName, BLUEPRINT_LIMITS.recipientNameMax);
+  const phone = clampStr(input.phone, BLUEPRINT_LIMITS.phoneMax);
+  const address = clampStr(input.address, BLUEPRINT_LIMITS.addressMax);
+  const city = clampStr(input.city, BLUEPRINT_LIMITS.cityMax);
+  const state = clampStr(input.state, BLUEPRINT_LIMITS.stateMax);
+  const postalCode = input.postalCode.replace(/\D/g, '').slice(0, 10);
+  const notes = clampStr(input.notes, BLUEPRINT_LIMITS.notesMax);
+  const couponCode = clampStr(input.couponCode.toUpperCase(), BLUEPRINT_LIMITS.couponMax);
+
+  if (recipientName.length < BLUEPRINT_LIMITS.recipientNameMin) {
+    throw new Error('Ingresa el nombre completo de quien recibe.');
+  }
+  if (phone.length < BLUEPRINT_LIMITS.phoneMin) {
+    throw new Error('Ingresa un teléfono de contacto válido (mínimo 7 dígitos).');
+  }
+  if (address.length < BLUEPRINT_LIMITS.addressMin) {
+    throw new Error('Ingresa la calle principal, secundaria y sector para el envío.');
+  }
+  if (city.length < BLUEPRINT_LIMITS.cityMin || state.length < BLUEPRINT_LIMITS.stateMin) {
+    throw new Error('Indica ciudad y provincia de destino.');
+  }
+  if (!BLUEPRINT_LIMITS.postalCodePattern.test(postalCode)) {
+    throw new Error('Ingresa un código postal numérico válido (ej. 170150).');
+  }
+
+  await ensureUserDocuments(user);
+
+  const orderId = generateSafeId('ord');
+  const orderCode = generateOrderCode();
+  const uid = user.uid;
+  const itemCount = Math.min(100, input.items.reduce((acc, it) => acc + Math.floor(it.quantity), 0));
+  const rawSummary = input.items
+    .map((it) => `${it.quantity}× ${it.name}${it.variant === 'protector' ? ' (c/ protector)' : ''}`)
+    .join(', ');
+  const itemsSummary = clampStr(rawSummary, BLUEPRINT_LIMITS.itemsSummaryMax);
+
+  const batch = writeBatch(db);
+  const orderRef = doc(db, 'orders', orderId);
+
+  const subtotalUsd = Math.round(input.subtotalMxn * 100) / 100;
+  const shippingUsd = Math.round(input.shippingCostMxn * 100) / 100;
+  const discountUsd = Math.min(subtotalUsd, Math.max(0, Math.round(input.discountMxn * 100) / 100));
+  const totalUsd = Math.max(1, Math.round(input.totalMxn * 100) / 100);
+
+  batch.set(orderRef, {
+    orderCode,
+    userId: uid,
+    status: 'pending',
+    subtotalMxn: subtotalUsd,
+    shippingCostMxn: shippingUsd,
+    discountMxn: discountUsd,
+    totalMxn: totalUsd,
+    couponCode,
+    itemCount,
+    itemsSummary,
+    shippingMethod: input.shippingMethod,
+    shippingZone: input.shippingZone,
+    recipientName,
+    phone,
+    address,
+    city,
+    state,
+    postalCode,
+    paymentMethod: input.paymentMethod,
+    trackingCode: '',
+    notes,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  input.items.forEach((it, idx) => {
+    const safeItemId = `item-${idx + 1}-${it.productId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)}`;
+    const qty = Math.min(BLUEPRINT_LIMITS.maxCartQty, Math.max(1, Math.floor(it.quantity)));
+    const unitPrice = Math.min(100000, Math.max(1, Math.round(it.unitPriceMxn * 100) / 100));
+    const itemRef = doc(db, 'orders', orderId, 'items', safeItemId);
+    batch.set(itemRef, {
+      orderId,
+      userId: uid,
+      productId: it.productId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128),
+      name: clampStr(it.name, BLUEPRINT_LIMITS.nameMax),
+      variant: it.variant,
+      quantity: qty,
+      unitPriceMxn: unitPrice,
+      lineTotalMxn: Math.round(qty * unitPrice * 100) / 100,
+      imageUrl: clampStr(it.imageUrl, BLUEPRINT_LIMITS.imageUrlMax),
+    });
+
+    const cartSafeId = it.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    batch.delete(doc(db, 'users', uid, 'cart', cartSafeId));
+  });
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orders/${orderId}`);
+  }
+
+  if (input.saveAddress) {
+    try {
+      await saveUserPrivateInfo(uid, {
+        email: user.email || '',
+        recipientName,
+        phone,
+        address,
+        city,
+        state,
+        postalCode,
+      });
+    } catch {
+      // Non-blocking: order already persisted atomically.
+    }
+  }
+
+  const now = Date.now();
+  return {
+    id: orderId,
+    orderCode,
+    userId: uid,
+    status: 'pending',
+    subtotalMxn: subtotalUsd,
+    shippingCostMxn: shippingUsd,
+    discountMxn: discountUsd,
+    totalMxn: totalUsd,
+    couponCode,
+    itemCount,
+    itemsSummary,
+    shippingMethod: input.shippingMethod,
+    shippingZone: input.shippingZone,
+    recipientName,
+    phone,
+    address,
+    city,
+    state,
+    postalCode,
+    paymentMethod: input.paymentMethod,
+    trackingCode: '',
+    notes,
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+}
+
+function mapOrderDoc(id: string, data: Record<string, unknown>): Order {
+  return {
+    id,
+    orderCode: String(data.orderCode ?? ''),
+    userId: String(data.userId ?? ''),
+    status: (data.status as OrderStatus) ?? 'pending',
+    subtotalMxn: Number(data.subtotalMxn ?? 0),
+    shippingCostMxn: Number(data.shippingCostMxn ?? 0),
+    discountMxn: Number(data.discountMxn ?? 0),
+    totalMxn: Number(data.totalMxn ?? 0),
+    couponCode: String(data.couponCode ?? ''),
+    itemCount: Number(data.itemCount ?? 1),
+    itemsSummary: String(data.itemsSummary ?? ''),
+    shippingMethod: (data.shippingMethod as ShippingMethod) ?? 'estandar',
+    shippingZone: (data.shippingZone as ShippingZone) ?? 'cdmx',
+    recipientName: String(data.recipientName ?? ''),
+    phone: String(data.phone ?? ''),
+    address: String(data.address ?? ''),
+    city: String(data.city ?? ''),
+    state: String(data.state ?? ''),
+    postalCode: String(data.postalCode ?? ''),
+    paymentMethod: (data.paymentMethod as PaymentMethod) ?? 'contra_entrega',
+    trackingCode: String(data.trackingCode ?? ''),
+    notes: String(data.notes ?? ''),
+    createdAtMs: tsToMs(data.createdAt),
+    updatedAtMs: tsToMs(data.updatedAt),
+  };
+}
+
+export async function fetchUserOrders(uid: string): Promise<Order[]> {
+  const path = 'orders';
+  try {
+    const q = query(
+      collection(db, path),
+      where('userId', '==', uid),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => mapOrderDoc(d.id, d.data()))
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllOrdersAdmin(): Promise<Order[]> {
+  const path = 'orders';
+  try {
+    const q = query(collection(db, path), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => mapOrderDoc(d.id, d.data()))
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchOrderItems(orderId: string, ownerUid: string, isAdminView: boolean): Promise<OrderItem[]> {
+  const path = `orders/${orderId}/items`;
+  try {
+    const q = isAdminView
+      ? query(collection(db, path), limit(50))
+      : query(collection(db, path), where('userId', '==', ownerUid), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        orderId: String(data.orderId ?? orderId),
+        userId: String(data.userId ?? ''),
+        productId: String(data.productId ?? ''),
+        name: String(data.name ?? ''),
+        variant: (data.variant as ProductVariant) === 'protector' ? 'protector' : 'estandar',
+        quantity: Number(data.quantity ?? 1),
+        unitPriceMxn: Number(data.unitPriceMxn ?? 0),
+        lineTotalMxn: Number(data.lineTotalMxn ?? 0),
+        imageUrl: String(data.imageUrl ?? ''),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function cancelUserOrder(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateOrderAdmin(
+  orderId: string,
+  status: OrderStatus,
+  trackingCode: string,
+  notes: string,
+): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      status,
+      trackingCode: clampStr(trackingCode.toUpperCase(), BLUEPRINT_LIMITS.trackingMax),
+      notes: clampStr(notes, BLUEPRINT_LIMITS.notesMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Custom Figure Requests (Bajo Pedido) — /customRequests/{requestId}
+// ---------------------------------------------------------------------------
+function generateRequestCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `BP-${suffix}`;
+}
+
+function mapCustomRequestDoc(id: string, data: Record<string, unknown>): CustomRequest {
+  const rawEdition = String(data.editionPreference ?? 'cualquiera');
+  const editionPreference: EditionPreference =
+    rawEdition === 'original_jp' || rawEdition === 'licenciada' ? rawEdition : 'cualquiera';
+  const rawStatus = String(data.status ?? 'reviewing');
+  const validStatuses: CustomRequestStatus[] = [
+    'reviewing',
+    'quoted',
+    'approved',
+    'ordered',
+    'arrived',
+    'cancelled',
+  ];
+  const status: CustomRequestStatus = validStatuses.includes(rawStatus as CustomRequestStatus)
+    ? (rawStatus as CustomRequestStatus)
+    : 'reviewing';
+
+  return {
+    id,
+    requestCode: String(data.requestCode ?? ''),
+    userId: String(data.userId ?? ''),
+    status,
+    characterName: String(data.characterName ?? ''),
+    animeSeries: String(data.animeSeries ?? ''),
+    brandLine: String(data.brandLine ?? ''),
+    scaleOrSize: String(data.scaleOrSize ?? ''),
+    editionPreference,
+    wantProtector: Boolean(data.wantProtector),
+    maxBudgetUsd: Number(data.maxBudgetUsd ?? 0),
+    quantity: Number(data.quantity ?? 1),
+    referenceUrl: String(data.referenceUrl ?? ''),
+    notes: String(data.notes ?? ''),
+    contactName: String(data.contactName ?? ''),
+    phone: String(data.phone ?? ''),
+    city: String(data.city ?? ''),
+    province: String(data.province ?? ''),
+    quotedPriceUsd: Number(data.quotedPriceUsd ?? 0),
+    estimatedWeeks: String(data.estimatedWeeks ?? ''),
+    adminNotes: String(data.adminNotes ?? ''),
+    createdAtMs: tsToMs(data.createdAt),
+    updatedAtMs: tsToMs(data.updatedAt),
+  };
+}
+
+export interface CreateCustomRequestInput {
+  characterName: string;
+  animeSeries: string;
+  brandLine: string;
+  scaleOrSize: string;
+  editionPreference: EditionPreference;
+  wantProtector: boolean;
+  maxBudgetUsd: number;
+  quantity: number;
+  referenceUrl: string;
+  notes: string;
+  contactName: string;
+  phone: string;
+  city: string;
+  province: string;
+}
+
+export async function createCustomRequest(
+  user: User,
+  input: CreateCustomRequestInput,
+): Promise<CustomRequest> {
+  const characterName = clampStr(input.characterName, BLUEPRINT_LIMITS.requestCharacterMax);
+  const animeSeries = clampStr(input.animeSeries, BLUEPRINT_LIMITS.requestSeriesMax);
+  const brandLine = clampStr(input.brandLine, BLUEPRINT_LIMITS.requestBrandMax);
+  const scaleOrSize = clampStr(input.scaleOrSize, BLUEPRINT_LIMITS.requestScaleMax);
+  const referenceUrl = clampStr(input.referenceUrl, BLUEPRINT_LIMITS.requestUrlMax);
+  const notes = clampStr(input.notes, BLUEPRINT_LIMITS.requestNotesMax);
+  const contactName = clampStr(input.contactName, BLUEPRINT_LIMITS.recipientNameMax);
+  const phone = clampStr(input.phone, BLUEPRINT_LIMITS.phoneMax);
+  const city = clampStr(input.city, BLUEPRINT_LIMITS.cityMax);
+  const province = clampStr(input.province, BLUEPRINT_LIMITS.stateMax);
+
+  if (characterName.length < BLUEPRINT_LIMITS.requestCharacterMin) {
+    throw new Error('Escribe el nombre del personaje o figura que buscas.');
+  }
+  if (animeSeries.length < BLUEPRINT_LIMITS.requestSeriesMin) {
+    throw new Error('Indica el anime, manga o videojuego de la figura.');
+  }
+  if (referenceUrl && (!BLUEPRINT_LIMITS.referenceUrlPattern.test(referenceUrl) || /\s/.test(referenceUrl))) {
+    throw new Error('El enlace de referencia debe empezar con https:// o http:// y no tener espacios.');
+  }
+  if (contactName.length < BLUEPRINT_LIMITS.recipientNameMin) {
+    throw new Error('Ingresa tu nombre completo para la cotización.');
+  }
+  if (phone.length < BLUEPRINT_LIMITS.phoneMin) {
+    throw new Error('Ingresa un número de teléfono o WhatsApp válido (mínimo 7 dígitos).');
+  }
+  if (city.length < BLUEPRINT_LIMITS.cityMin || province.length < BLUEPRINT_LIMITS.stateMin) {
+    throw new Error('Indica tu ciudad y provincia en Ecuador.');
+  }
+
+  const quantity = Math.min(
+    BLUEPRINT_LIMITS.requestMaxQty,
+    Math.max(1, Math.floor(Number(input.quantity) || 1)),
+  );
+  const maxBudgetUsd = Math.min(
+    50000,
+    Math.max(0, Math.round((Number(input.maxBudgetUsd) || 0) * 100) / 100),
+  );
+
+  await ensureUserDocuments(user);
+
+  const requestId = generateSafeId('req');
+  const requestCode = generateRequestCode();
+  const path = `customRequests/${requestId}`;
+
+  try {
+    await setDoc(doc(db, 'customRequests', requestId), {
+      requestCode,
+      userId: user.uid,
+      status: 'reviewing',
+      characterName,
+      animeSeries,
+      brandLine,
+      scaleOrSize,
+      editionPreference: input.editionPreference,
+      wantProtector: Boolean(input.wantProtector),
+      maxBudgetUsd,
+      quantity,
+      referenceUrl,
+      notes,
+      contactName,
+      phone,
+      city,
+      province,
+      quotedPriceUsd: 0,
+      estimatedWeeks: '',
+      adminNotes: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+
+  const now = Date.now();
+  return {
+    id: requestId,
+    requestCode,
+    userId: user.uid,
+    status: 'reviewing',
+    characterName,
+    animeSeries,
+    brandLine,
+    scaleOrSize,
+    editionPreference: input.editionPreference,
+    wantProtector: Boolean(input.wantProtector),
+    maxBudgetUsd,
+    quantity,
+    referenceUrl,
+    notes,
+    contactName,
+    phone,
+    city,
+    province,
+    quotedPriceUsd: 0,
+    estimatedWeeks: '',
+    adminNotes: '',
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+}
+
+export async function fetchUserCustomRequests(uid: string): Promise<CustomRequest[]> {
+  const path = 'customRequests';
+  try {
+    const q = query(collection(db, path), where('userId', '==', uid), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => mapCustomRequestDoc(d.id, d.data()))
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllCustomRequestsAdmin(): Promise<CustomRequest[]> {
+  const path = 'customRequests';
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => mapCustomRequestDoc(d.id, d.data()))
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function approveCustomRequestUser(requestId: string): Promise<void> {
+  const path = `customRequests/${requestId}`;
+  try {
+    await updateDoc(doc(db, 'customRequests', requestId), {
+      status: 'approved',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function cancelCustomRequestUser(requestId: string): Promise<void> {
+  const path = `customRequests/${requestId}`;
+  try {
+    await updateDoc(doc(db, 'customRequests', requestId), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateCustomRequestAdmin(
+  requestId: string,
+  status: CustomRequestStatus,
+  quotedPriceUsd: number,
+  estimatedWeeks: string,
+  adminNotes: string,
+): Promise<void> {
+  const path = `customRequests/${requestId}`;
+  const cleanQuote = Math.min(
+    100000,
+    Math.max(0, Math.round((Number(quotedPriceUsd) || 0) * 100) / 100),
+  );
+  try {
+    await updateDoc(doc(db, 'customRequests', requestId), {
+      status,
+      quotedPriceUsd: cleanQuote,
+      estimatedWeeks: clampStr(estimatedWeeks, BLUEPRINT_LIMITS.requestEtaMax),
+      adminNotes: clampStr(adminNotes, BLUEPRINT_LIMITS.requestAdminNotesMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Developer-Only Customer & Access Management
+// ---------------------------------------------------------------------------
+export async function fetchAllCustomersAdmin(): Promise<CustomerRecord[]> {
+  const path = 'users';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(50)));
+    const results = await Promise.all(
+      snap.docs.map(async (uDoc) => {
+        const uData = uDoc.data();
+        const uid = uDoc.id;
+        let displayName = '';
+        let photoUrl = '';
+        let email = '';
+        let recipientName = '';
+        let phone = '';
+        let address = '';
+        let city = '';
+        let state = '';
+        let postalCode = '';
+        let locked = false;
+        let updatedAtMs = tsToMs(uData.updatedAt);
+
+        if (uData.active === true) {
+          const [pubSnap, privSnap] = await Promise.all([
+            getDoc(doc(db, 'users', uid, 'profile', 'public')).catch(() => null),
+            getDoc(doc(db, 'users', uid, 'private', 'info')).catch(() => null),
+          ]);
+          if (pubSnap?.exists()) {
+            const pd = pubSnap.data();
+            displayName = String(pd.displayName ?? '');
+            photoUrl = String(pd.photoUrl ?? '');
+          }
+          if (privSnap?.exists()) {
+            const vd = privSnap.data();
+            email = String(vd.email ?? '');
+            recipientName = String(vd.recipientName ?? '');
+            phone = String(vd.phone ?? '');
+            address = String(vd.address ?? '');
+            city = String(vd.city ?? '');
+            state = String(vd.state ?? '');
+            postalCode = String(vd.postalCode ?? '');
+            locked = Boolean(vd.locked);
+            const privUpd = tsToMs(vd.updatedAt);
+            if (privUpd > updatedAtMs) updatedAtMs = privUpd;
+          }
+        }
+
+        return {
+          userId: uid,
+          active: Boolean(uData.active),
+          displayName: displayName || recipientName || 'Coleccionista',
+          photoUrl,
+          email,
+          recipientName,
+          phone,
+          address,
+          city,
+          state,
+          postalCode,
+          locked,
+          createdAtMs: tsToMs(uData.createdAt),
+          updatedAtMs,
+        };
+      }),
+    );
+    return results.sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateUserPrivateInfoAdmin(
+  userId: string,
+  payload: {
+    recipientName: string;
+    phone: string;
+    address: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    locked: boolean;
+  },
+): Promise<void> {
+  const path = `users/${userId}/private/info`;
+  try {
+    await updateDoc(doc(db, 'users', userId, 'private', 'info'), {
+      recipientName: clampStr(payload.recipientName, BLUEPRINT_LIMITS.recipientNameMax),
+      phone: clampStr(payload.phone, BLUEPRINT_LIMITS.phoneMax),
+      address: clampStr(payload.address, BLUEPRINT_LIMITS.addressMax),
+      city: clampStr(payload.city, BLUEPRINT_LIMITS.cityMax),
+      state: clampStr(payload.state, BLUEPRINT_LIMITS.stateMax),
+      postalCode: payload.postalCode.replace(/\D/g, '').slice(0, 10),
+      locked: Boolean(payload.locked),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchAdminRecords(): Promise<AdminRecord[]> {
+  const path = 'admins';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(30)));
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        userId: d.id,
+        email: String(data.email ?? ''),
+        grantedBy: String(data.grantedBy ?? ''),
+        createdAtMs: tsToMs(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function grantAdminByUid(targetUid: string, email: string): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Sesión no activa.');
+  const cleanUid = targetUid.trim();
+  const cleanEmail = clampStr(email.toLowerCase(), 200);
+  if (!BLUEPRINT_LIMITS.idPattern.test(cleanUid) || cleanUid.length > 128) {
+    throw new Error('UID de usuario inválido.');
+  }
+  if (cleanEmail.length < 3 || !cleanEmail.includes('@')) {
+    throw new Error('Ingresa un correo electrónico válido.');
+  }
+  const path = `admins/${cleanUid}`;
+  try {
+    await setDoc(doc(db, 'admins', cleanUid), {
+      email: cleanEmail,
+      grantedBy: currentUser.uid,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function revokeAdminByUid(targetUid: string): Promise<void> {
+  const path = `admins/${targetUid}`;
+  try {
+    await deleteDoc(doc(db, 'admins', targetUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

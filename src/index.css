@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ocean-950: #041130;
+  --color-ocean-900: #071c47;
+  --color-ocean-850: #092152;
+  --color-ocean-800: #0c2861;
+  --color-ocean-700: #1761db;
+  --color-ocean-600: #2270f0;
+  --color-ocean-300: #6cc4ff;
+  --color-ocean-100: #cbe3fc;
+  --color-ocean-50: #e8f4ff;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #071c47;
+    color: #e8f4ff;
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  h1, h2 {
+    text-wrap: balance;
+  }
+
+  select option {
+    background-color: #092152;
+    color: #e8f4ff;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #6cc4ff;
+    outline-offset: 2px;
+  }
+}
+
+/* Único fondo blanco puro reservado exclusivamente para las fotografías de las figuras */
+.figure-stage {
+  position: relative;
+  background-color: #ffffff;
+}
+
+.figure-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 76% 78% at 50% 50%, transparent 52%, #ffffff 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
