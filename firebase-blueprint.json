@@ -677,6 +677,137 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public storefront contact settings (owner WhatsApp phone, reservation message, and demo phase flag) managed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "ownerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{0,20}$"
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reservationNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "demoMode": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerName",
+        "whatsappPhone",
+        "contactEmail",
+        "reservationNote",
+        "demoMode",
+        "updatedAt"
+      ]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Developer/admin alert log created when a verified user places an order, requests a figure bajo pedido, or registers a reservation to contact the owner.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "order",
+            "custom_request",
+            "reservation",
+            "order_cancelled",
+            "request_approved",
+            "request_cancelled"
+          ],
+          "maxLength": 24
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 25
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "productName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "amountUsd": {
+          "type": "number"
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "readBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "referenceCode",
+        "title",
+        "message",
+        "productName",
+        "amountUsd",
+        "read",
+        "readBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -691,6 +822,14 @@
     "/productImages/{imageId}": {
       "schema": { "$ref": "#/entities/ProductImage" },
       "description": "Compressed catalog figure images (no PII), fetched individually by exact ID via get; bulk list and writes restricted strictly to admins."
+    },
+    "/storeSettings/{docId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public business contact config (docId: public) readable by single-doc get and writable only by admins."
+    },
+    "/adminNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Real-time notifications for authorized developers (readable/updatable/deletable strictly by admins; verified shoppers may only append unread alerts matching their own UID)."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserRoot" },

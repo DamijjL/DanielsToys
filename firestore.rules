@@ -321,6 +321,50 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode', 'updatedAt'
+        ]) &&
+        data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80 &&
+        data.whatsappPhone is string && data.whatsappPhone.size() <= 20 &&
+        data.whatsappPhone.matches('^[0-9]{0,20}$') &&
+        data.contactEmail is string && data.contactEmail.size() <= 200 &&
+        data.reservationNote is string && data.reservationNote.size() <= 300 &&
+        data.demoMode is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminNotification(data) {
+      return data.keys().hasAll([
+          'type', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'referenceCode', 'title', 'message', 'productName', 'amountUsd',
+          'read', 'readBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'type', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'referenceCode', 'title', 'message', 'productName', 'amountUsd',
+          'read', 'readBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.type is string && data.type.size() <= 24 &&
+        data.type in ['order', 'custom_request', 'reservation', 'order_cancelled', 'request_approved', 'request_cancelled'] &&
+        isValidId(data.userId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerEmail is string && data.customerEmail.size() <= 200 &&
+        data.customerPhone is string && data.customerPhone.size() <= 25 &&
+        data.referenceCode is string && data.referenceCode.size() >= 1 && data.referenceCode.size() <= 32 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+        data.productName is string && data.productName.size() <= 140 &&
+        isNonNegNumber(data.amountUsd, 100000) &&
+        data.read is bool &&
+        data.readBy is string && data.readBy.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // /admins/{userId}
     // -------------------------------------------------------------------------
@@ -656,6 +700,58 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /storeSettings/{docId} — Public Business Contact Config (Admin-Write Only)
+    // -------------------------------------------------------------------------
+    match /storeSettings/{docId} {
+      allow get: if isValidId(docId) && docId == 'public';
+      allow list: if false;
+
+      allow create: if isVerified() && isValidId(docId) && docId == 'public' &&
+        isValidStoreSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() && isValidId(docId) && docId == 'public' &&
+        isValidStoreSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /adminNotifications/{notifId} — Developer Alerts (Admin-Read Only)
+    // -------------------------------------------------------------------------
+    match /adminNotifications/{notifId} {
+      allow get: if isVerified() && isValidId(notifId) && isAdmin();
+      allow list: if isVerified() && isAdmin();
+
+      allow create: if isVerified() && isValidId(notifId) &&
+        isValidAdminNotification(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().read == false &&
+        incoming().readBy == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        hasActiveUserRootAfter(request.auth.uid);
+
+      allow update: if isVerified() && isValidId(notifId) &&
+        isValidAdminNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().type == existing().type &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readBy', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(notifId) && isAdmin();
     }
   }
 }

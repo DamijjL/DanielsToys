@@ -1,12 +1,21 @@
-import type { ActiveTab } from '../types/store';
+import { ExternalLink, MessageCircle } from 'lucide-react';
+import { buildWhatsAppUrl, formatWhatsAppDisplay } from '../lib/whatsapp';
+import type { ActiveTab, StoreSettings } from '../types/store';
 
 interface FooterProps {
   onNavigate: (tab: ActiveTab) => void;
   onOpenCart: () => void;
   isAdmin: boolean;
+  storeSettings: StoreSettings;
 }
 
-export function Footer({ onNavigate, onOpenCart, isAdmin }: FooterProps) {
+export function Footer({ onNavigate, onOpenCart, isAdmin, storeSettings }: FooterProps) {
+  const ownerWaUrl = buildWhatsAppUrl(
+    storeSettings.whatsappPhone,
+    `Hola ${storeSettings.ownerName}, quiero consultar o reservar una figura del catálogo.`,
+  );
+  const formattedPhone = formatWhatsAppDisplay(storeSettings.whatsappPhone);
+
   return (
     <footer className="mt-auto bg-[#05163f] text-[#c7ddf7] border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 md:py-12">
@@ -18,6 +27,11 @@ export function Footer({ onNavigate, onOpenCart, isAdmin }: FooterProps) {
             <p className="text-xs sm:text-sm text-[#a8c5e8] leading-relaxed max-w-sm">
               Figuras coleccionables de anime con empaque reforzado para vitrina y seguimiento de envío en todo Ecuador.
             </p>
+            {storeSettings.demoMode && (
+              <p className="text-xs text-[#6cc4ff]">
+                Versión en fase demo · Reservas coordinadas directamente con el dueño.
+              </p>
+            )}
           </div>
 
           <div className="md:col-span-3 space-y-2.5 text-sm">
@@ -52,7 +66,7 @@ export function Footer({ onNavigate, onOpenCart, isAdmin }: FooterProps) {
           </div>
 
           <div className="md:col-span-4 space-y-2.5 text-sm">
-            <p className="font-display font-semibold text-white">Atención y pedidos</p>
+            <p className="font-display font-semibold text-white">Atención y reservas</p>
             <ul className="space-y-1.5 text-xs text-[#a8c5e8]">
               <li>
                 <button type="button" onClick={() => onNavigate('pedidos')} className="hover:text-white cursor-pointer">
@@ -64,6 +78,24 @@ export function Footer({ onNavigate, onOpenCart, isAdmin }: FooterProps) {
                   Mi cuenta y dirección
                 </button>
               </li>
+              {ownerWaUrl ? (
+                <li className="pt-1">
+                  <a
+                    href={ownerWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#7ef0a6] hover:text-white font-medium"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp para reservas: {formattedPhone}</span>
+                    <ExternalLink className="w-3 h-3 opacity-75" />
+                  </a>
+                </li>
+              ) : (
+                <li className="pt-1 text-[#98c0eb]">
+                  WhatsApp directo del dueño: próximamente · Puedes reservar desde cada figura.
+                </li>
+              )}
               {isAdmin && (
                 <li>
                   <button type="button" onClick={() => onNavigate('admin')} className="text-[#7ec9ff] hover:text-white cursor-pointer">

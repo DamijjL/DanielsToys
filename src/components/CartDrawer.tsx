@@ -1,9 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Loader2,
   LogIn,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
@@ -23,6 +27,11 @@ import {
   SHIPPING_ZONES,
 } from '../lib/shipping';
 import {
+  buildOrderWhatsAppMessage,
+  buildWhatsAppUrl,
+  formatWhatsAppDisplay,
+} from '../lib/whatsapp';
+import {
   BLUEPRINT_LIMITS,
   type CartItem,
   type Order,
@@ -30,6 +39,7 @@ import {
   type ShippingAddress,
   type ShippingMethod,
   type ShippingZone,
+  type StoreSettings,
 } from '../types/store';
 import { ResilientImage } from './ResilientImage';
 
@@ -65,6 +75,7 @@ interface CartDrawerProps {
     saveAddress: boolean;
   }) => Promise<Order>;
   onViewOrders: () => void;
+  storeSettings: StoreSettings;
 }
 
 type DrawerStep = 'cart' | 'checkout' | 'receipt';
@@ -84,6 +95,7 @@ export function CartDrawer({
   onSignIn,
   onSubmitOrder,
   onViewOrders,
+  storeSettings,
 }: CartDrawerProps) {
   const [step, setStep] = useState<DrawerStep>('cart');
   const [couponInput, setCouponInput] = useState('');
@@ -104,6 +116,7 @@ export function CartDrawer({
   const [signingIn, setSigningIn] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
     if (!savedAddress) return;
@@ -763,7 +776,7 @@ export function CartDrawer({
                   Confirmado — Preparando envío
                 </h3>
                 <p className="text-sm text-[#a6c8f0]">
-                  Tu pedido quedó guardado en tu cuenta de Daniels Toys.
+                  Tu pedido fue notificado al equipo de {storeSettings.ownerName}. Para asegurar la reserva, coordina directamente con el dueño.
                 </p>
               </div>
 
@@ -798,6 +811,62 @@ export function CartDrawer({
                   <span className="tabular-nums">{formatMxn(confirmedOrder.totalMxn)}</span>
                 </div>
               </div>
+
+              {(() => {
+                const summaryText = buildOrderWhatsAppMessage({
+                  orderCode: confirmedOrder.orderCode,
+                  itemsSummary: confirmedOrder.itemsSummary,
+                  totalFormatted: formatMxn(confirmedOrder.totalMxn),
+                  recipientName: confirmedOrder.recipientName,
+                  city: confirmedOrder.city,
+                  state: confirmedOrder.state,
+                });
+                const ownerWaUrl = buildWhatsAppUrl(storeSettings.whatsappPhone, summaryText);
+                const formattedPhone = formatWhatsAppDisplay(storeSettings.whatsappPhone);
+                return (
+                  <div className="bg-[#081d48] border border-[#2a5ab3] rounded-xl p-4 text-xs space-y-2.5">
+                    <p className="font-semibold text-[#e8f4ff] flex items-center gap-1.5">
+                      <MessageCircle className="w-4 h-4 text-[#6cc4ff]" />
+                      <span>Confirmar reserva con el dueño</span>
+                    </p>
+                    <p className="text-[#98c0eb] leading-relaxed">
+                      {ownerWaUrl
+                        ? `Envía tu código #${confirmedOrder.orderCode} por WhatsApp a ${storeSettings.ownerName} (${formattedPhone}) para separar tus figuras.`
+                        : `El WhatsApp directo del dueño se publicará muy pronto. Tu pedido #${confirmedOrder.orderCode} ya llegó en alerta a los desarrolladores y te contactaremos al ${confirmedOrder.phone}.`}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {ownerWaUrl && (
+                        <a
+                          href={ownerWaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg bg-[#0b4a3f] hover:bg-[#106354] border border-[#1f8a73] text-[#9bf5d1] font-semibold"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Enviar por WhatsApp</span>
+                          <ExternalLink className="w-3 h-3 opacity-80" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(summaryText);
+                          setCopiedSummary(true);
+                          window.setTimeout(() => setCopiedSummary(false), 1800);
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg border border-[#2a5ab3] bg-[#0c2861] hover:bg-[#143a85] text-[#cbe3fc] font-semibold cursor-pointer"
+                      >
+                        {copiedSummary ? (
+                          <Check className="w-3.5 h-3.5 text-[#7ef0a6]" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-[#6cc4ff]" />
+                        )}
+                        <span>{copiedSummary ? 'Copiado' : 'Copiar resumen'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="pt-6 space-y-2.5">

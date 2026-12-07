@@ -69,18 +69,28 @@ import {
   type ConditionTag,
   type CustomerRecord,
   type CustomRequest,
+  type AdminNotification,
   type CustomRequestStatus,
   type Franchise,
   type Order,
   type OrderStatus,
   type Product,
+  type StoreSettings,
 } from '../types/store';
+import { AdminAlertsTab } from './AdminAlertsTab';
 import { ResilientImage } from './ResilientImage';
+
+export type AdminSection = 'products' | 'orders' | 'requests' | 'customers' | 'alerts';
 
 interface AdminViewProps {
   onCatalogUpdated: () => Promise<void>;
   currentUser: User | null;
   onOwnAddressMaybeUpdated: () => void;
+  notifications: AdminNotification[];
+  storeSettings: StoreSettings;
+  onStoreSettingsUpdated: (next: StoreSettings) => void;
+  initialSection?: AdminSection;
+  initialSectionKey?: number;
 }
 
 interface CustomerDraft {
@@ -123,8 +133,21 @@ export function AdminView({
   onCatalogUpdated,
   currentUser,
   onOwnAddressMaybeUpdated,
+  notifications,
+  storeSettings,
+  onStoreSettingsUpdated,
+  initialSection = 'products',
+  initialSectionKey = 0,
 }: AdminViewProps) {
-  const [section, setSection] = useState<'products' | 'orders' | 'requests' | 'customers'>('products');
+  const [section, setSection] = useState<AdminSection>(initialSection);
+  const unreadNotifCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    if (initialSectionKey > 0) {
+      setSection(initialSection);
+    }
+  }, [initialSection, initialSectionKey]);
+
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [requests, setRequests] = useState<CustomRequest[]>([]);
@@ -737,6 +760,22 @@ export function AdminView({
             >
               Clientes ({customers.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setSection('alerts')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                section === 'alerts' ? 'bg-[#1761db] text-[#e8f4ff]' : 'text-[#a6c8f0]'
+              }`}
+            >
+              <span>Alertas</span>
+              <span
+                className={`tabular-nums ${
+                  unreadNotifCount > 0 ? 'text-[#7ef0a6] font-bold' : 'opacity-80'
+                }`}
+              >
+                ({unreadNotifCount > 0 ? `${unreadNotifCount} nuevas` : notifications.length})
+              </span>
+            </button>
           </div>
           <button
             type="button"
@@ -770,6 +809,16 @@ export function AdminView({
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Cargando base de datos...</span>
         </div>
+      ) : section === 'alerts' ? (
+        <AdminAlertsTab
+          notifications={notifications}
+          currentEmail={currentUser?.email || ''}
+          storeSettings={storeSettings}
+          onStoreSettingsUpdated={onStoreSettingsUpdated}
+          onGoToSection={(next) => setSection(next)}
+          onFlash={flash}
+          onError={setErrorMsg}
+        />
       ) : section === 'products' ? (
         <div className="mt-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">

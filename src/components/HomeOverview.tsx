@@ -1,9 +1,14 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { User } from 'firebase/auth';
 import {
-  ArrowRight,
   ArrowUpRight,
+  CheckCircle2,
+  ExternalLink,
   LayoutGrid,
+  Loader2,
+  LogIn,
+  MessageCircle,
   Package,
-  PackageSearch,
   ShieldCheck,
   Truck,
   User as UserIcon,
@@ -11,25 +16,138 @@ import {
 } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD_MXN } from '../data/catalog';
 import { formatMxn } from '../lib/shipping';
-import type { ActiveTab } from '../types/store';
+import {
+  buildReservationWhatsAppMessage,
+  buildWhatsAppUrl,
+  formatWhatsAppDisplay,
+} from '../lib/whatsapp';
+import {
+  BLUEPRINT_LIMITS,
+  type ActiveTab,
+  type Product,
+  type ProductVariant,
+  type ShippingAddress,
+  type StoreSettings,
+} from '../types/store';
 
 interface HomeOverviewProps {
+  products: Product[];
   catalogCount: number;
   ordersCount: number;
-  requestsCount: number;
   wishlistCount: number;
   isSignedIn: boolean;
   onNavigate: (tab: ActiveTab) => void;
+  storeSettings: StoreSettings;
+  user: User | null;
+  savedAddress: ShippingAddress | null;
+  onSignIn: () => Promise<void>;
+  onReserveProduct: (payload: {
+    product: Product;
+    variant: ProductVariant;
+    quantity: number;
+    totalUsd: number;
+    customerName: string;
+    customerPhone: string;
+    note: string;
+  }) => Promise<void>;
 }
 
 export function HomeOverview({
+  products,
   catalogCount,
   ordersCount,
-  requestsCount,
   wishlistCount,
   isSignedIn,
   onNavigate,
+  storeSettings,
+  user,
+  savedAddress,
+  onSignIn,
+  onReserveProduct,
 }: HomeOverviewProps) {
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [reserveName, setReserveName] = useState('');
+  const [reservePhone, setReservePhone] = useState('');
+  const [reserveNote, setReserveNote] = useState('');
+  const [reserving, setReserving] = useState(false);
+  const [reserveSent, setReserveSent] = useState(false);
+  const [reserveError, setReserveError] = useState('');
+
+  useEffect(() => {
+    if (!selectedId && products.length > 0) {
+      setSelectedId(products[0].id);
+    }
+  }, [products, selectedId]);
+
+  useEffect(() => {
+    if (!user) return;
+    setReserveName((prev) => prev || savedAddress?.recipientName || user.displayName || '');
+    setReservePhone((prev) => prev || savedAddress?.phone || '');
+  }, [user, savedAddress]);
+
+  const selectedProduct = products.find((p) => p.id === selectedId) ?? products[0] ?? null;
+  const totalUsd = selectedProduct ? selectedProduct.priceMxn * quantity : 0;
+  const waMessage = selectedProduct
+    ? buildReservationWhatsAppMessage({
+        productName: selectedProduct.name,
+        sku: selectedProduct.sku,
+        quantity,
+        variantLabel: 'Caja sellada estándar',
+        totalFormatted: formatMxn(totalUsd),
+        customerName: reserveName || user?.displayName || undefined,
+        note: reserveNote || undefined,
+      })
+    : `Hola ${storeSettings.ownerName}, quiero reservar una figura del catálogo.`;
+  const ownerWaUrl = buildWhatsAppUrl(storeSettings.whatsappPhone, waMessage);
+  const formattedOwnerPhone = formatWhatsAppDisplay(storeSettings.whatsappPhone);
+
+  const handleReserveSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setReserveError('');
+    if (!user) {
+      setReserveError('Inicia sesión con Google para enviar tu aviso de reserva.');
+      return;
+    }
+    if (!selectedProduct) {
+      setReserveError('Selecciona una figura del catálogo.');
+      return;
+    }
+    const cleanName = reserveName.trim();
+    const cleanPhone = reservePhone.trim();
+    if (cleanName.length < 2) {
+      setReserveError('Escribe tu nombre para registrar la reserva.');
+      return;
+    }
+    if (cleanPhone.length < 7) {
+      setReserveError('Escribe tu número de celular o WhatsApp (mín. 7 dígitos).');
+      return;
+    }
+    setReserving(true);
+    try {
+      await onReserveProduct({
+        product: selectedProduct,
+        variant: 'estandar',
+        quantity,
+        totalUsd,
+        customerName: cleanName,
+        customerPhone: cleanPhone,
+        note: reserveNote.trim(),
+      });
+      setReserveSent(true);
+      setReserveNote('');
+    } catch (err) {
+      setReserveError(
+        err instanceof Error && !err.message.startsWith('{')
+          ? err.message
+          : 'No se pudo enviar tu solicitud de reserva. Intenta de nuevo.',
+      );
+    } finally {
+      setReserving(false);
+    }
+  };
+
   const sections: {
     id: ActiveTab;
     title: string;
@@ -133,37 +251,6 @@ export function HomeOverview({
             );
           })}
         </div>
-
-        {/* Dedicated Figuras Bajo Pedido callout */}
-        <div className="bg-gradient-to-r from-[#0a235e] via-[#0e2f78] to-[#0a235e] border border-[#2d62c4] rounded-xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="flex items-start gap-4">
-            <div className="w-11 h-11 rounded-lg bg-[#071c47] border border-[#4fb7ff]/60 flex items-center justify-center text-[#6cc4ff] shrink-0">
-              <PackageSearch className="w-5 h-5" strokeWidth={1.75} />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#6cc4ff] tracking-wide">
-                Importación personalizada
-                {isSignedIn && requestsCount > 0
-                  ? ` · ${requestsCount} ${requestsCount === 1 ? 'solicitud activa' : 'solicitudes'}`
-                  : ''}
-              </p>
-              <h3 className="font-display text-lg sm:text-xl font-bold text-[#e8f4ff] mt-0.5">
-                ¿Buscas una figura que no está en el catálogo?
-              </h3>
-              <p className="text-xs sm:text-sm text-[#a8caf0] mt-1 max-w-xl leading-relaxed">
-                Pídela bajo pedido sin costo de cotización. Buscamos ediciones oficiales y preventas y las traemos a cualquier provincia de Ecuador.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('encargos')}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-          >
-            <span>Pedir bajo pedido</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-[#1f4794]">
@@ -201,6 +288,207 @@ export function HomeOverview({
               Transferencia bancaria, Deuna!, tarjeta o contra entrega según tu ciudad.
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Owner Reservation Section — Placed at the very end of Inicio */}
+      <div className="pt-8 border-t border-[#1f4794]">
+        <div className="bg-[#0c2861] border border-[#2956a8] rounded-xl p-6 sm:p-7 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="w-11 h-11 rounded-lg bg-[#081d48] border border-[#3a7be0] flex items-center justify-center text-[#6cc4ff] shrink-0">
+                <MessageCircle className="w-5 h-5" strokeWidth={1.75} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-[#6cc4ff] tracking-wide">
+                  Atención directa · {storeSettings.ownerName}
+                </p>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-[#e8f4ff] mt-0.5">
+                  Reservar una figura con el dueño
+                </h2>
+                <p className="text-xs sm:text-sm text-[#a8caf0] mt-1 max-w-2xl leading-relaxed">
+                  {storeSettings.reservationNote}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {ownerWaUrl && (
+                <a
+                  href={ownerWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0b4a3f] hover:bg-[#106354] border border-[#1f8a73] text-[#9bf5d1] text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[42px]"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>WhatsApp ({formattedOwnerPhone})</span>
+                  <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setReserveOpen((v) => !v);
+                  setReserveSent(false);
+                  setReserveError('');
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#4fb7ff] bg-[#081d48] hover:bg-[#123780] text-[#e8f4ff] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer min-h-[42px]"
+              >
+                <MessageCircle className="w-4 h-4 text-[#6cc4ff]" />
+                <span>{reserveOpen ? 'Ocultar formulario' : 'Reservar figura'}</span>
+              </button>
+            </div>
+          </div>
+
+          {!ownerWaUrl && !reserveOpen && (
+            <p className="text-xs text-[#98c0eb] border-t border-[#1e4694] pt-3">
+              El número de WhatsApp directo del dueño se publicará muy pronto. Mientras tanto, toca{' '}
+              <strong className="text-[#e8f4ff]">Reservar figura</strong> para enviar el aviso al dueño y al equipo.
+            </p>
+          )}
+
+          {reserveOpen && (
+            <div className="border-t border-[#1e4694] pt-5 space-y-4">
+              {reserveSent ? (
+                <div className="px-4 py-3 rounded-lg bg-[#0b3a36] border border-[#1f7a68] text-xs sm:text-sm text-[#7ef0a6] flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    ¡Aviso de reserva enviado! El dueño y nuestro equipo ya recibieron tu solicitud para{' '}
+                    <strong>{selectedProduct?.name}</strong> y te contactarán pronto.
+                  </span>
+                </div>
+              ) : user ? (
+                <form onSubmit={(e) => void handleReserveSubmit(e)} className="space-y-3.5">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                    <div className="md:col-span-6">
+                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                        Figura a reservar *
+                      </label>
+                      <select
+                        value={selectedProduct?.id ?? ''}
+                        onChange={(e) => setSelectedId(e.target.value)}
+                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-xs sm:text-sm text-[#e8f4ff]"
+                      >
+                        {products.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} — {formatMxn(p.priceMxn)} ({p.sku})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                        Cantidad
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={BLUEPRINT_LIMITS.maxCartQty}
+                        value={quantity}
+                        onChange={(e) =>
+                          setQuantity(
+                            Math.min(
+                              BLUEPRINT_LIMITS.maxCartQty,
+                              Math.max(1, Number(e.target.value) || 1),
+                            ),
+                          )
+                        }
+                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm tabular-nums text-[#e8f4ff]"
+                      />
+                    </div>
+                    <div className="md:col-span-4">
+                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                        Total estimado
+                      </label>
+                      <div className="h-10 px-3 rounded-lg border border-[#1e4694] bg-[#081d48] flex items-center text-sm font-bold text-[#6cc4ff] tabular-nums">
+                        {formatMxn(totalUsd)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                        Tu nombre *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={BLUEPRINT_LIMITS.recipientNameMax}
+                        value={reserveName}
+                        onChange={(e) => setReserveName(e.target.value)}
+                        placeholder="Nombre completo"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                        Tu celular / WhatsApp *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        maxLength={BLUEPRINT_LIMITS.phoneMax}
+                        value={reservePhone}
+                        onChange={(e) => setReservePhone(e.target.value)}
+                        placeholder="099 123 4567"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                        Ciudad o nota opcional
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={200}
+                        value={reserveNote}
+                        onChange={(e) => setReserveNote(e.target.value)}
+                        placeholder="Ej. Quito, retiro o envío"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+                      />
+                    </div>
+                  </div>
+
+                  {reserveError && (
+                    <p role="alert" className="text-xs text-[#ffb3c6]">
+                      {reserveError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="submit"
+                      disabled={reserving || !selectedProduct}
+                      className="inline-flex items-center justify-center gap-2 px-5 h-10 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {reserving && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>{reserving ? 'Enviando reserva...' : 'Enviar aviso de reserva'}</span>
+                    </button>
+                    {!ownerWaUrl && (
+                      <span className="text-[11px] text-[#8eb8e8]">
+                        WhatsApp del dueño por confirmar · Tu aviso llega en tiempo real al equipo.
+                      </span>
+                    )}
+                  </div>
+                </form>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#081d48] border border-[#224e9e] rounded-lg p-4">
+                  <p className="text-xs text-[#cbe3fc]">
+                    Inicia sesión con Google para enviar tu aviso de reserva directamente al dueño y al equipo.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void onSignIn()}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Continuar con Google</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

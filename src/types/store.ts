@@ -163,6 +163,41 @@ export interface CustomRequest {
   updatedAtMs: number;
 }
 
+export interface StoreSettings {
+  ownerName: string;
+  whatsappPhone: string; // digits only (e.g. "593991234567"), empty until configured
+  contactEmail: string;
+  reservationNote: string;
+  demoMode: boolean;
+  updatedAtMs: number;
+}
+
+export type AdminNotificationType =
+  | 'order'
+  | 'custom_request'
+  | 'reservation'
+  | 'order_cancelled'
+  | 'request_approved'
+  | 'request_cancelled';
+
+export interface AdminNotification {
+  id: string;
+  type: AdminNotificationType;
+  userId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  referenceCode: string;
+  title: string;
+  message: string;
+  productName: string;
+  amountUsd: number;
+  read: boolean;
+  readBy: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
 export type ActiveTab =
   | 'tienda'
   | 'catalogo'
@@ -215,4 +250,12 @@ export const BLUEPRINT_LIMITS = {
   requestMaxQty: 10,
   itemsSummaryMax: 400,
   maxCartQty: 20,
+  ownerNameMin: 2,
+  ownerNameMax: 80,
+  whatsappPhoneMax: 20,
+  reservationNoteMax: 300,
+  notifTitleMax: 140,
+  notifMessageMax: 500,
+  notifProductMax: 140,
+  notifRefMax: 32,
 } as const;

@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -12,6 +13,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import {
@@ -21,9 +23,12 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { DEFAULT_STORE_SETTINGS, normalizeEcuadorWhatsAppDigits } from './whatsapp';
 import { DEFAULT_CATALOG } from '../data/catalog';
 import {
   BLUEPRINT_LIMITS,
+  type AdminNotification,
+  type AdminNotificationType,
   type AdminRecord,
   type CartItem,
   type ConditionTag,
@@ -41,6 +46,7 @@ import {
   type ShippingAddress,
   type ShippingMethod,
   type ShippingZone,
+  type StoreSettings,
 } from '../types/store';
 
 function tsToMs(value: unknown): number {
@@ -927,6 +933,29 @@ export async function createOrderAtomic(user: User, input: CreateOrderInput): Pr
     batch.delete(doc(db, 'users', uid, 'cart', cartSafeId));
   });
 
+  // Notify all authorized developers atomically with the order
+  const notifId = generateSafeId('ntf');
+  const firstProductName = input.items[0]?.name || 'Pedido de figuras';
+  batch.set(doc(db, 'adminNotifications', notifId), {
+    type: 'order',
+    userId: uid,
+    customerName: clampStr(recipientName || user.displayName || 'Cliente', BLUEPRINT_LIMITS.recipientNameMax),
+    customerEmail: clampStr(user.email || '', 200),
+    customerPhone: clampStr(phone, BLUEPRINT_LIMITS.phoneMax),
+    referenceCode: clampStr(orderCode, BLUEPRINT_LIMITS.notifRefMax),
+    title: clampStr(`Nuevo pedido #${orderCode} · $${totalUsd.toFixed(2)}`, BLUEPRINT_LIMITS.notifTitleMax),
+    message: clampStr(
+      `${recipientName} pidió: ${itemsSummary}. Envío a ${city}, ${state}. Tel: ${phone}.`,
+      BLUEPRINT_LIMITS.notifMessageMax,
+    ),
+    productName: clampStr(firstProductName, BLUEPRINT_LIMITS.notifProductMax),
+    amountUsd: Math.min(100000, Math.max(0, totalUsd)),
+    read: false,
+    readBy: '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
   try {
     await batch.commit();
   } catch (error) {
@@ -1218,7 +1247,8 @@ export async function createCustomRequest(
   const path = `customRequests/${requestId}`;
 
   try {
-    await setDoc(doc(db, 'customRequests', requestId), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'customRequests', requestId), {
       requestCode,
       userId: user.uid,
       status: 'reviewing',
@@ -1242,6 +1272,29 @@ export async function createCustomRequest(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    const notifId = generateSafeId('ntf');
+    batch.set(doc(db, 'adminNotifications', notifId), {
+      type: 'custom_request',
+      userId: user.uid,
+      customerName: clampStr(contactName || user.displayName || 'Cliente', BLUEPRINT_LIMITS.recipientNameMax),
+      customerEmail: clampStr(user.email || '', 200),
+      customerPhone: clampStr(phone, BLUEPRINT_LIMITS.phoneMax),
+      referenceCode: clampStr(requestCode, BLUEPRINT_LIMITS.notifRefMax),
+      title: clampStr(`Solicitud bajo pedido #${requestCode}`, BLUEPRINT_LIMITS.notifTitleMax),
+      message: clampStr(
+        `${contactName} busca ${quantity}× ${characterName} (${animeSeries})${maxBudgetUsd > 0 ? ` · Presupuesto máx. $${maxBudgetUsd.toFixed(2)}` : ''}. ${city}, ${province}. Tel: ${phone}.`,
+        BLUEPRINT_LIMITS.notifMessageMax,
+      ),
+      productName: clampStr(`${characterName} (${animeSeries})`, BLUEPRINT_LIMITS.notifProductMax),
+      amountUsd: Math.min(100000, Math.max(0, maxBudgetUsd)),
+      read: false,
+      readBy: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -1495,6 +1548,238 @@ export async function revokeAdminByUid(targetUid: string): Promise<void> {
   const path = `admins/${targetUid}`;
   try {
     await deleteDoc(doc(db, 'admins', targetUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public Store Contact Settings (/storeSettings/public)
+// ---------------------------------------------------------------------------
+export async function fetchPublicStoreSettings(): Promise<StoreSettings> {
+  try {
+    const snap = await getDoc(doc(db, 'storeSettings', 'public'));
+    if (!snap.exists()) return DEFAULT_STORE_SETTINGS;
+    const data = snap.data() as Record<string, unknown>;
+    return {
+      ownerName:
+        typeof data.ownerName === 'string' && data.ownerName.trim().length >= 2
+          ? data.ownerName.trim()
+          : DEFAULT_STORE_SETTINGS.ownerName,
+      whatsappPhone:
+        typeof data.whatsappPhone === 'string'
+          ? normalizeEcuadorWhatsAppDigits(data.whatsappPhone)
+          : '',
+      contactEmail:
+        typeof data.contactEmail === 'string'
+          ? data.contactEmail.trim()
+          : DEFAULT_STORE_SETTINGS.contactEmail,
+      reservationNote:
+        typeof data.reservationNote === 'string' && data.reservationNote.trim()
+          ? data.reservationNote.trim()
+          : DEFAULT_STORE_SETTINGS.reservationNote,
+      demoMode: typeof data.demoMode === 'boolean' ? data.demoMode : true,
+      updatedAtMs: tsToMs(data.updatedAt),
+    };
+  } catch {
+    return DEFAULT_STORE_SETTINGS;
+  }
+}
+
+export async function saveStoreSettingsAdmin(
+  input: Omit<StoreSettings, 'updatedAtMs'>,
+): Promise<StoreSettings> {
+  const ownerName = clampStr(input.ownerName || 'Daniels Toys', BLUEPRINT_LIMITS.ownerNameMax);
+  if (ownerName.length < BLUEPRINT_LIMITS.ownerNameMin) {
+    throw new Error('Escribe el nombre del dueño o tienda (mínimo 2 caracteres).');
+  }
+  const whatsappPhone = normalizeEcuadorWhatsAppDigits(input.whatsappPhone).slice(
+    0,
+    BLUEPRINT_LIMITS.whatsappPhoneMax,
+  );
+  if (whatsappPhone && whatsappPhone.length < 8) {
+    throw new Error('Ingresa un número de celular/WhatsApp válido (ej. 0991234567 o 593991234567) o déjalo vacío.');
+  }
+  const contactEmail = clampStr(input.contactEmail, 200);
+  const reservationNote = clampStr(
+    input.reservationNote || DEFAULT_STORE_SETTINGS.reservationNote,
+    BLUEPRINT_LIMITS.reservationNoteMax,
+  );
+  const path = 'storeSettings/public';
+  try {
+    await setDoc(doc(db, 'storeSettings', 'public'), {
+      ownerName,
+      whatsappPhone,
+      contactEmail,
+      reservationNote,
+      demoMode: Boolean(input.demoMode),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      ownerName,
+      whatsappPhone,
+      contactEmail,
+      reservationNote,
+      demoMode: Boolean(input.demoMode),
+      updatedAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Developer Notifications (/adminNotifications/{notifId})
+// ---------------------------------------------------------------------------
+function mapAdminNotificationDoc(id: string, data: Record<string, unknown>): AdminNotification {
+  return {
+    id,
+    type: (data.type as AdminNotificationType) ?? 'order',
+    userId: String(data.userId ?? ''),
+    customerName: String(data.customerName ?? 'Cliente'),
+    customerEmail: String(data.customerEmail ?? ''),
+    customerPhone: String(data.customerPhone ?? ''),
+    referenceCode: String(data.referenceCode ?? ''),
+    title: String(data.title ?? ''),
+    message: String(data.message ?? ''),
+    productName: String(data.productName ?? ''),
+    amountUsd: Number(data.amountUsd ?? 0),
+    read: Boolean(data.read),
+    readBy: String(data.readBy ?? ''),
+    createdAtMs: tsToMs(data.createdAt),
+    updatedAtMs: tsToMs(data.updatedAt),
+  };
+}
+
+export interface CreateAdminNotificationInput {
+  type: AdminNotificationType;
+  customerName: string;
+  customerPhone: string;
+  referenceCode: string;
+  title: string;
+  message: string;
+  productName?: string;
+  amountUsd?: number;
+}
+
+export async function createAdminNotification(
+  user: User,
+  input: CreateAdminNotificationInput,
+): Promise<void> {
+  if (!user.emailVerified) {
+    throw new Error('Tu cuenta de correo debe estar verificada para enviar una reserva.');
+  }
+  await ensureUserDocuments(user);
+
+  const notifId = generateSafeId('ntf');
+  const path = `adminNotifications/${notifId}`;
+  const safeName = clampStr(
+    input.customerName || user.displayName || user.email || 'Cliente',
+    BLUEPRINT_LIMITS.recipientNameMax,
+  );
+  const safeRef = clampStr(input.referenceCode || 'RESERVA', BLUEPRINT_LIMITS.notifRefMax);
+  const safeTitle = clampStr(input.title, BLUEPRINT_LIMITS.notifTitleMax);
+  const safeMessage = clampStr(input.message, BLUEPRINT_LIMITS.notifMessageMax);
+  const safeAmount = Math.min(
+    100000,
+    Math.max(0, Math.round((Number(input.amountUsd) || 0) * 100) / 100),
+  );
+
+  try {
+    await setDoc(doc(db, 'adminNotifications', notifId), {
+      type: input.type,
+      userId: user.uid,
+      customerName: safeName.length >= 1 ? safeName : 'Cliente',
+      customerEmail: clampStr(user.email || '', 200),
+      customerPhone: clampStr(input.customerPhone || '', BLUEPRINT_LIMITS.phoneMax),
+      referenceCode: safeRef.length >= 1 ? safeRef : 'AVISO',
+      title: safeTitle.length >= 2 ? safeTitle : 'Nueva notificación',
+      message: safeMessage.length >= 2 ? safeMessage : safeTitle,
+      productName: clampStr(input.productName || '', BLUEPRINT_LIMITS.notifProductMax),
+      amountUsd: safeAmount,
+      read: false,
+      readBy: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function emitAdminNotificationNonBlocking(
+  user: User | null,
+  input: CreateAdminNotificationInput,
+): Promise<void> {
+  if (!user || !user.emailVerified) return;
+  try {
+    await createAdminNotification(user, input);
+  } catch {
+    // Non-blocking secondary notification after primary status change succeeded
+  }
+}
+
+export function subscribeAdminNotifications(
+  onUpdate: (items: AdminNotification[]) => void,
+  onError?: (err: unknown) => void,
+): Unsubscribe {
+  const q = query(collection(db, 'adminNotifications'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => mapAdminNotificationDoc(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onUpdate(list);
+    },
+    (err) => {
+      onError?.(err);
+    },
+  );
+}
+
+export async function setAdminNotificationRead(
+  notifId: string,
+  read: boolean,
+  readerEmail: string,
+): Promise<void> {
+  const path = `adminNotifications/${notifId}`;
+  try {
+    await updateDoc(doc(db, 'adminNotifications', notifId), {
+      read: Boolean(read),
+      readBy: read ? clampStr(readerEmail, 200) : '',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function markAllAdminNotificationsRead(
+  unreadIds: string[],
+  readerEmail: string,
+): Promise<void> {
+  if (unreadIds.length === 0) return;
+  const cleanReader = clampStr(readerEmail, 200);
+  try {
+    const batch = writeBatch(db);
+    unreadIds.slice(0, 200).forEach((id) => {
+      batch.update(doc(db, 'adminNotifications', id), {
+        read: true,
+        readBy: cleanReader,
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'adminNotifications');
+  }
+}
+
+export async function deleteAdminNotification(notifId: string): Promise<void> {
+  const path = `adminNotifications/${notifId}`;
+  try {
+    await deleteDoc(doc(db, 'adminNotifications', notifId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

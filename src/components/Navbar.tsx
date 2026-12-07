@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Bell,
   Home,
   LayoutGrid,
   Package,
@@ -20,6 +21,9 @@ interface NavbarProps {
   cartCount: number;
   onOpenCart: () => void;
   isAdmin: boolean;
+  unreadAdminAlerts?: number;
+  onOpenAdminAlerts?: () => void;
+  demoMode?: boolean;
 }
 
 const NAV_ITEMS: {
@@ -41,6 +45,10 @@ export function Navbar({
   onNavigate,
   cartCount,
   onOpenCart,
+  isAdmin,
+  unreadAdminAlerts = 0,
+  onOpenAdminAlerts,
+  demoMode = false,
 }: NavbarProps) {
   const [bannerVisible, setBannerVisible] = useState(true);
 
@@ -51,6 +59,11 @@ export function Navbar({
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
             <span className="hidden sm:block w-5" aria-hidden="true" />
             <p className="text-center leading-snug truncate">
+              {demoMode && (
+                <>
+                  <span className="font-semibold text-[#6cc4ff]">Fase Demo</span> ·{' '}
+                </>
+              )}
               Envío asegurado a todo Ecuador · Gratis desde{' '}
               <span className="font-semibold text-[#e8f4ff] tabular-nums">
                 {formatMxn(FREE_SHIPPING_THRESHOLD_MXN)}
@@ -116,8 +129,24 @@ export function Navbar({
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
+          {/* Zone 3: Developer alerts bell (admin-only) + primary cart action */}
           <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && onOpenAdminAlerts && (
+              <button
+                type="button"
+                onClick={onOpenAdminAlerts}
+                aria-label={`Alertas de desarrolladores (${unreadAdminAlerts} sin leer)`}
+                title="Alertas de desarrolladores"
+                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#2a5ab3] bg-[#0c2861] hover:bg-[#143a85] text-[#cbe3fc] hover:text-[#e8f4ff] transition-colors cursor-pointer shrink-0"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadAdminAlerts > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#4fb7ff] text-[#041438] text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none">
+                    {unreadAdminAlerts > 99 ? '99+' : unreadAdminAlerts}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenCart}

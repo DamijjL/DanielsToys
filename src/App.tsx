@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { Check } from 'lucide-react';
 import { AccountView } from './components/AccountView';
-import { AdminView } from './components/AdminView';
+import { AdminView, type AdminSection } from './components/AdminView';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogSection } from './components/CatalogSection';
 import { CustomRequestView } from './components/CustomRequestView';
@@ -25,10 +25,13 @@ import {
   cancelCustomRequestUser,
   cancelUserOrder,
   checkIsAdmin,
+  createAdminNotification,
   createCustomRequest,
   createOrderAtomic,
+  emitAdminNotificationNonBlocking,
   ensureUserDocuments,
   fetchPublicProducts,
+  fetchPublicStoreSettings,
   fetchUserCart,
   fetchUserCustomRequests,
   fetchUserOrders,
@@ -36,13 +39,16 @@ import {
   fetchUserWishlist,
   removeCartItemRemote,
   saveUserPrivateInfo,
+  subscribeAdminNotifications,
   toggleWishlistRemote,
   upsertCartItemRemote,
   type CreateCustomRequestInput,
 } from './lib/firestoreService';
+import { DEFAULT_STORE_SETTINGS } from './lib/whatsapp';
 import {
   BLUEPRINT_LIMITS,
   type ActiveTab,
+  type AdminNotification,
   type CartItem,
   type CustomRequest,
   type Order,
@@ -52,6 +58,7 @@ import {
   type ShippingAddress,
   type ShippingMethod,
   type ShippingZone,
+  type StoreSettings,
 } from './types/store';
 
 const LOCAL_CART_KEY = 'daniels_toys_cart_v1';
@@ -127,16 +134,26 @@ export default function App() {
   const [customRequests, setCustomRequests] = useState<CustomRequest[]>([]);
   const [customRequestsLoading, setCustomRequestsLoading] = useState(false);
 
+  // Public owner contact / demo phase settings
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+
+  // Live developer notifications (subscribed ONLY when isAdmin === true)
+  const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
+  const [adminInitialSection, setAdminInitialSection] = useState<AdminSection>('products');
+  const [adminSectionKey, setAdminSectionKey] = useState(0);
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const notifHydratedRef = useRef(false);
+
   // Subtle toast notification
   const [toast, setToast] = useState<string | null>(null);
   const showToast = useCallback((message: string) => {
     setToast(message);
     window.setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
-    }, 2400);
+    }, 3200);
   }, []);
 
-  // Load public catalog once on boot
+  // Load public catalog & store settings once on boot
   const loadCatalog = useCallback(async () => {
     setCatalogLoading(true);
     try {
@@ -149,7 +166,54 @@ export default function App() {
 
   useEffect(() => {
     void loadCatalog();
+    void fetchPublicStoreSettings().then(setStoreSettings);
   }, [loadCatalog]);
+
+  // Attach real-time developer notification listener strictly for verified admins
+  const userUid = user?.uid ?? null;
+  useEffect(() => {
+    if (!authResolved || !userUid || !isAdmin) {
+      setAdminNotifications([]);
+      seenNotifIdsRef.current.clear();
+      notifHydratedRef.current = false;
+      return;
+    }
+
+    const unsubscribe = subscribeAdminNotifications(
+      (list) => {
+        if (!notifHydratedRef.current) {
+          list.forEach((it) => seenNotifIdsRef.current.add(it.id));
+          notifHydratedRef.current = true;
+        } else {
+          const fresh = list.filter((it) => !it.read && !seenNotifIdsRef.current.has(it.id));
+          list.forEach((it) => seenNotifIdsRef.current.add(it.id));
+          if (fresh.length > 0) {
+            const latest = fresh[0];
+            showToast(`Nueva alerta: ${latest.title}`);
+            if (
+              typeof window !== 'undefined' &&
+              'Notification' in window &&
+              window.Notification.permission === 'granted'
+            ) {
+              try {
+                new window.Notification(`Daniels Toys · ${latest.title}`, {
+                  body: latest.message,
+                });
+              } catch {
+                // ignore restricted iframe Notification constructor errors
+              }
+            }
+          }
+        }
+        setAdminNotifications(list);
+      },
+      () => {
+        // Silent fallback on transient listener error
+      },
+    );
+
+    return () => unsubscribe();
+  }, [authResolved, userUid, isAdmin, showToast]);
 
   // Keep guest cart/wishlist in localStorage
   useEffect(() => {
@@ -459,13 +523,26 @@ export default function App() {
 
   const handleCancelOrder = useCallback(
     async (orderId: string) => {
+      const target = orders.find((o) => o.id === orderId);
       await cancelUserOrder(orderId);
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o)),
       );
+      if (target) {
+        void emitAdminNotificationNonBlocking(user, {
+          type: 'order_cancelled',
+          customerName: target.recipientName || user?.displayName || 'Cliente',
+          customerPhone: target.phone,
+          referenceCode: target.orderCode,
+          title: `Pedido cancelado #${target.orderCode}`,
+          message: `${target.recipientName} canceló el pedido #${target.orderCode} (${target.itemsSummary}).`,
+          productName: target.itemsSummary.slice(0, 120),
+          amountUsd: target.totalMxn,
+        });
+      }
       showToast('Pedido cancelado');
     },
-    [showToast],
+    [orders, user, showToast],
   );
 
   const handleSaveAddress = useCallback(
@@ -491,24 +568,78 @@ export default function App() {
 
   const handleApproveCustomRequest = useCallback(
     async (requestId: string) => {
+      const target = customRequests.find((r) => r.id === requestId);
       await approveCustomRequestUser(requestId);
       setCustomRequests((prev) =>
         prev.map((r) => (r.id === requestId ? { ...r, status: 'approved' } : r)),
       );
+      if (target) {
+        void emitAdminNotificationNonBlocking(user, {
+          type: 'request_approved',
+          customerName: target.contactName || user?.displayName || 'Cliente',
+          customerPhone: target.phone,
+          referenceCode: target.requestCode,
+          title: `Cotización aprobada #${target.requestCode}`,
+          message: `${target.contactName} aprobó la cotización para ${target.quantity}× ${target.characterName} (${target.animeSeries}).`,
+          productName: target.characterName,
+          amountUsd: target.quotedPriceUsd,
+        });
+      }
       showToast('Cotización aprobada');
     },
-    [showToast],
+    [customRequests, user, showToast],
   );
 
   const handleCancelCustomRequest = useCallback(
     async (requestId: string) => {
+      const target = customRequests.find((r) => r.id === requestId);
       await cancelCustomRequestUser(requestId);
       setCustomRequests((prev) =>
         prev.map((r) => (r.id === requestId ? { ...r, status: 'cancelled' } : r)),
       );
+      if (target) {
+        void emitAdminNotificationNonBlocking(user, {
+          type: 'request_cancelled',
+          customerName: target.contactName || user?.displayName || 'Cliente',
+          customerPhone: target.phone,
+          referenceCode: target.requestCode,
+          title: `Encargo cancelado #${target.requestCode}`,
+          message: `${target.contactName} canceló su solicitud bajo pedido de ${target.characterName} (${target.animeSeries}).`,
+          productName: target.characterName,
+          amountUsd: target.quotedPriceUsd || target.maxBudgetUsd,
+        });
+      }
       showToast('Solicitud cancelada');
     },
-    [showToast],
+    [customRequests, user, showToast],
+  );
+
+  const handleReserveProduct = useCallback(
+    async (payload: {
+      product: Product;
+      variant: ProductVariant;
+      quantity: number;
+      totalUsd: number;
+      customerName: string;
+      customerPhone: string;
+      note: string;
+    }) => {
+      if (!user) throw new Error('Inicia sesión con Google para registrar tu reserva.');
+      const variantText =
+        payload.variant === 'protector' ? 'con protector acrílico' : 'caja sellada estándar';
+      await createAdminNotification(user, {
+        type: 'reservation',
+        customerName: payload.customerName,
+        customerPhone: payload.customerPhone,
+        referenceCode: payload.product.sku,
+        title: `Reserva: ${payload.quantity}× ${payload.product.name}`,
+        message: `${payload.customerName} quiere reservar ${payload.quantity}× ${payload.product.name} (${variantText}) · $${payload.totalUsd.toFixed(2)}.${payload.customerPhone ? ` Tel: ${payload.customerPhone}.` : ''}${payload.note ? ` Nota: ${payload.note}` : ''}`,
+        productName: payload.product.name,
+        amountUsd: payload.totalUsd,
+      });
+      showToast('Aviso de reserva enviado al dueño y equipo');
+    },
+    [user, showToast],
   );
 
   const handleOpenCustomFromCatalog = useCallback(
@@ -519,6 +650,13 @@ export default function App() {
     [navigate],
   );
 
+  const handleOpenAdminAlerts = useCallback(() => {
+    setAdminInitialSection('alerts');
+    setAdminSectionKey((k) => k + 1);
+    navigate('admin');
+  }, [navigate]);
+
+  const unreadAdminAlerts = adminNotifications.filter((n) => !n.read).length;
   const cartCount = cart.reduce((sum, it) => sum + it.quantity, 0);
   const cartSubtotal = cart.reduce((sum, it) => sum + it.unitPriceMxn * it.quantity, 0);
 
@@ -530,6 +668,9 @@ export default function App() {
         cartCount={cartCount}
         onOpenCart={() => setCartOpen(true)}
         isAdmin={isAdmin}
+        unreadAdminAlerts={unreadAdminAlerts}
+        onOpenAdminAlerts={handleOpenAdminAlerts}
+        demoMode={storeSettings.demoMode}
       />
 
       <main className="flex-1">
@@ -544,12 +685,17 @@ export default function App() {
             />
 
             <HomeOverview
+              products={products}
               catalogCount={products.length}
               ordersCount={orders.length}
-              requestsCount={customRequests.length}
               wishlistCount={wishlist.length}
               isSignedIn={Boolean(user)}
               onNavigate={(tab) => navigate(tab)}
+              storeSettings={storeSettings}
+              user={user}
+              savedAddress={savedAddress}
+              onSignIn={handleSignIn}
+              onReserveProduct={handleReserveProduct}
             />
           </>
         )}
@@ -584,6 +730,7 @@ export default function App() {
             onCreateRequest={handleCreateCustomRequest}
             onApproveRequest={handleApproveCustomRequest}
             onCancelRequest={handleCancelCustomRequest}
+            storeSettings={storeSettings}
           />
         )}
 
@@ -637,6 +784,11 @@ export default function App() {
                 void fetchUserPrivateInfo(user.uid).then(setSavedAddress);
               }
             }}
+            notifications={adminNotifications}
+            storeSettings={storeSettings}
+            onStoreSettingsUpdated={setStoreSettings}
+            initialSection={adminInitialSection}
+            initialSectionKey={adminSectionKey}
           />
         )}
       </main>
@@ -645,6 +797,7 @@ export default function App() {
         onNavigate={(tab) => navigate(tab)}
         onOpenCart={() => setCartOpen(true)}
         isAdmin={isAdmin}
+        storeSettings={storeSettings}
       />
 
       <ProductDetailModal
@@ -670,6 +823,7 @@ export default function App() {
         onSignIn={handleSignIn}
         onSubmitOrder={handleSubmitOrder}
         onViewOrders={() => navigate('pedidos')}
+        storeSettings={storeSettings}
       />
 
       {toast && (

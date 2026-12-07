@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Loader2,
   LogIn,
+  MessageCircle,
   PackageSearch,
   RefreshCw,
   Send,
@@ -24,10 +25,16 @@ import {
   formatMxn,
 } from '../lib/shipping';
 import {
+  buildCustomRequestWhatsAppMessage,
+  buildWhatsAppUrl,
+  formatWhatsAppDisplay,
+} from '../lib/whatsapp';
+import {
   BLUEPRINT_LIMITS,
   type CustomRequest,
   type EditionPreference,
   type ShippingAddress,
+  type StoreSettings,
 } from '../types/store';
 
 interface CustomRequestViewProps {
@@ -41,6 +48,7 @@ interface CustomRequestViewProps {
   onCreateRequest: (input: CreateCustomRequestInput) => Promise<CustomRequest>;
   onApproveRequest: (requestId: string) => Promise<void>;
   onCancelRequest: (requestId: string) => Promise<void>;
+  storeSettings: StoreSettings;
 }
 
 const POPULAR_BRANDS = [
@@ -73,6 +81,7 @@ export function CustomRequestView({
   onCreateRequest,
   onApproveRequest,
   onCancelRequest,
+  storeSettings,
 }: CustomRequestViewProps) {
   const [subTab, setSubTab] = useState<'new' | 'list'>('new');
 
@@ -716,29 +725,60 @@ export function CustomRequestView({
       ) : (
         /* User's Requests List */
         <div className="mt-8 space-y-5">
-          {justCreated && (
-            <div className="bg-[#0b3a36] border border-[#1f7a68] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-[#7ef0a6] shrink-0 mt-0.5" />
-                <div className="text-xs sm:text-sm text-[#e8f4ff]">
-                  <p className="font-semibold">
-                    ¡Solicitud enviada! Código{' '}
-                    <span className="font-mono text-[#7ef0a6]">{justCreated.requestCode}</span>
-                  </p>
-                  <p className="text-[#b6ebd0] text-xs mt-0.5">
-                    Revisaremos disponibilidad para <strong>{justCreated.characterName}</strong> y publicaremos tu cotización aquí mismo.
-                  </p>
+          {justCreated && (() => {
+            const ownerWaUrl = buildWhatsAppUrl(
+              storeSettings.whatsappPhone,
+              buildCustomRequestWhatsAppMessage({
+                requestCode: justCreated.requestCode,
+                characterName: justCreated.characterName,
+                animeSeries: justCreated.animeSeries,
+                quantity: justCreated.quantity,
+                contactName: justCreated.contactName,
+              }),
+            );
+            const formattedPhone = formatWhatsAppDisplay(storeSettings.whatsappPhone);
+            return (
+              <div className="bg-[#0b3a36] border border-[#1f7a68] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-[#7ef0a6] shrink-0 mt-0.5" />
+                  <div className="text-xs sm:text-sm text-[#e8f4ff] space-y-2">
+                    <div>
+                      <p className="font-semibold">
+                        ¡Solicitud enviada! Código{' '}
+                        <span className="font-mono text-[#7ef0a6]">{justCreated.requestCode}</span>
+                      </p>
+                      <p className="text-[#b6ebd0] text-xs mt-0.5">
+                        Nuestro equipo ya fue notificado sobre <strong>{justCreated.characterName}</strong> y publicaremos tu cotización aquí mismo.
+                      </p>
+                    </div>
+                    {ownerWaUrl ? (
+                      <a
+                        href={ownerWaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-[#0f5c4e] hover:bg-[#147463] border border-[#2ca58d] text-xs font-semibold text-[#e8fff5]"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Escribir al dueño ({formattedPhone})</span>
+                        <ExternalLink className="w-3 h-3 opacity-80" />
+                      </a>
+                    ) : (
+                      <p className="text-[11px] text-[#9de5c2]">
+                        Para reservar directamente, el WhatsApp de {storeSettings.ownerName} estará disponible muy pronto.
+                      </p>
+                    )}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setJustCreated(null)}
+                  className="text-xs font-semibold text-[#7ef0a6] hover:underline self-start sm:self-center cursor-pointer"
+                >
+                  Ocultar
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setJustCreated(null)}
-                className="text-xs font-semibold text-[#7ef0a6] hover:underline self-start sm:self-center cursor-pointer"
-              >
-                Ocultar
-              </button>
-            </div>
-          )}
+            );
+          })()}
 
           {!user ? (
             <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-8 sm:p-12 text-center">
