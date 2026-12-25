@@ -7,8 +7,118 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   reservationNote:
     'Para reservar y confirmar cualquier figura, contáctate directamente con el dueño. Todo pedido o reserva también notifica al instante a nuestro equipo.',
   demoMode: true,
+  secondaryPhone: '',
+  instagramUrl: '',
+  tiktokUrl: '',
+  facebookUrl: '',
+  youtubeUrl: '',
+  xUrl: '',
+  telegramUrl: '',
+  locationText: '',
+  scheduleText: '',
   updatedAtMs: 0,
 };
+
+export type SocialPlatform =
+  | 'instagram'
+  | 'tiktok'
+  | 'facebook'
+  | 'youtube'
+  | 'x'
+  | 'telegram';
+
+const SOCIAL_BASE_URL: Record<SocialPlatform, string> = {
+  instagram: 'https://www.instagram.com/',
+  tiktok: 'https://www.tiktok.com/@',
+  facebook: 'https://www.facebook.com/',
+  youtube: 'https://www.youtube.com/@',
+  x: 'https://x.com/',
+  telegram: 'https://t.me/',
+};
+
+export function normalizeSocialUrl(platform: SocialPlatform, raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+
+  // Reject unsafe schemes explicitly
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed)) {
+    throw new Error('El enlace ingresado no es seguro. Usa una URL https:// o un @usuario.');
+  }
+
+  let candidate = trimmed;
+  if (/^http:\/\//i.test(candidate)) {
+    candidate = `https://${candidate.slice(7)}`;
+  } else if (!/^https:\/\//i.test(candidate)) {
+    // Allow shorthand domain like "instagram.com/daniels_toys" or "@daniels_toys"
+    if (
+      /^(www\.)?(instagram\.com|tiktok\.com|facebook\.com|fb\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|t\.me)\//i.test(
+        candidate,
+      )
+    ) {
+      candidate = `https://${candidate}`;
+    } else {
+      const handle = candidate.replace(/^@+/, '').replace(/\s+/g, '');
+      if (!handle) return '';
+      if (!/^[a-zA-Z0-9._\-/]+$/.test(handle)) {
+        throw new Error('Usuario o enlace inválido. Usa solo letras, números, puntos, guiones o una URL https://.');
+      }
+      candidate = `${SOCIAL_BASE_URL[platform]}${handle}`;
+    }
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error('El enlace no tiene un formato válido.');
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname.includes('.')) {
+    throw new Error('El enlace debe comenzar con https:// y tener un dominio válido.');
+  }
+  return parsed.toString().slice(0, 200);
+}
+
+export function isSafeHttpsUrl(raw: string): boolean {
+  if (!raw || !raw.startsWith('https://')) return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizePhoneForHref(raw: string): string {
+  return (raw || '').replace(/[^\d+]/g, '').slice(0, 20);
+}
+
+export function extractSocialDisplay(rawUrl: string): string {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    const path = parsed.pathname.replace(/^\/+|\/+$/g, '');
+    if (!path) return parsed.hostname.replace(/^www\./, '');
+    if (path.startsWith('@')) return path;
+    const first = path.split('/')[0];
+    return first ? `@${first}` : parsed.hostname.replace(/^www\./, '');
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function countConfiguredContactsAndSocials(settings: StoreSettings): number {
+  let count = 0;
+  if (normalizeEcuadorWhatsAppDigits(settings.whatsappPhone).length >= 8) count++;
+  if (sanitizePhoneForHref(settings.secondaryPhone).length >= 7) count++;
+  if (settings.contactEmail.trim()) count++;
+  if (isSafeHttpsUrl(settings.instagramUrl)) count++;
+  if (isSafeHttpsUrl(settings.tiktokUrl)) count++;
+  if (isSafeHttpsUrl(settings.facebookUrl)) count++;
+  if (isSafeHttpsUrl(settings.youtubeUrl)) count++;
+  if (isSafeHttpsUrl(settings.xUrl)) count++;
+  if (isSafeHttpsUrl(settings.telegramUrl)) count++;
+  return count;
+}
 
 /**
  * Normalizes a phone string to international WhatsApp digits (defaults local Ecuador 09XXXXXXXX -> 5939XXXXXXXX).

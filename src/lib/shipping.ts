@@ -6,7 +6,6 @@ import type {
   ShippingMethod,
   ShippingZone,
 } from '../types/store';
-import { FREE_SHIPPING_THRESHOLD_MXN } from '../data/catalog';
 
 export const SHIPPING_ZONES: Record<
   ShippingZone,
@@ -93,13 +92,13 @@ export const ORDER_STATUS_META: Record<
     label: 'Confirmado',
     description: 'Recibimos tu pedido y reservamos tus figuras.',
     stepIndex: 0,
-    textClass: 'text-[#7ec9ff]',
+    textClass: 'text-[#7dd8ff]',
   },
   packing: {
     label: 'Empacando',
     description: 'Protegiendo cada caja con esquineros y burbuja.',
     stepIndex: 1,
-    textClass: 'text-[#6de0f7]',
+    textClass: 'text-[#67e8f9]',
   },
   shipped: {
     label: 'En tránsito',
@@ -117,7 +116,7 @@ export const ORDER_STATUS_META: Record<
     label: 'Cancelado',
     description: 'Este pedido fue cancelado antes del despacho.',
     stepIndex: -1,
-    textClass: 'text-[#ff9fb6]',
+    textClass: 'text-[#ff8f8f]',
   },
 };
 
@@ -154,7 +153,7 @@ export const CUSTOM_REQUEST_STATUS_META: Record<
     label: 'En revisión',
     description: 'Buscando disponibilidad y costo con nuestros proveedores.',
     stepIndex: 0,
-    textClass: 'text-[#7ec9ff]',
+    textClass: 'text-[#7dd8ff]',
   },
   quoted: {
     label: 'Cotizada',
@@ -166,7 +165,7 @@ export const CUSTOM_REQUEST_STATUS_META: Record<
     label: 'Aprobada',
     description: 'Confirmaste la cotización. Coordinaremos el anticipo para reservarla.',
     stepIndex: 2,
-    textClass: 'text-[#6de0f7]',
+    textClass: 'text-[#67e8f9]',
   },
   ordered: {
     label: 'En importación',
@@ -184,7 +183,7 @@ export const CUSTOM_REQUEST_STATUS_META: Record<
     label: 'Cancelada',
     description: 'Esta solicitud fue cancelada.',
     stepIndex: -1,
-    textClass: 'text-[#ff9fb6]',
+    textClass: 'text-[#ff8f8f]',
   },
 };
 
@@ -199,13 +198,10 @@ export const CUSTOM_REQUEST_TIMELINE_STEPS: { key: CustomRequestStatus; label: s
 export function calculateShippingCost(
   zone: ShippingZone,
   method: ShippingMethod,
-  subtotalAfterDiscount: number,
+  _subtotalAfterDiscount?: number,
 ): number {
   if (method === 'recoleccion') return 0;
   const zoneInfo = SHIPPING_ZONES[zone];
-  if (method === 'estandar' && subtotalAfterDiscount >= FREE_SHIPPING_THRESHOLD_MXN) {
-    return 0;
-  }
   return method === 'express' ? zoneInfo.baseExpress : zoneInfo.baseStandard;
 }
 

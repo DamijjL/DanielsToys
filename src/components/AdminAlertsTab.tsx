@@ -13,6 +13,7 @@ import {
   Phone,
   Save,
   Trash2,
+  UserPlus,
   XCircle,
 } from 'lucide-react';
 import {
@@ -49,11 +50,12 @@ const NOTIF_META: Record<
   { label: string; colorClass: string; icon: typeof Package }
 > = {
   order: { label: 'Nuevo pedido', colorClass: 'text-[#7ef0a6]', icon: Package },
-  reservation: { label: 'Reserva con dueño', colorClass: 'text-[#6cc4ff]', icon: MessageCircle },
+  reservation: { label: 'Reserva con dueño', colorClass: 'text-[#5cd1ff]', icon: MessageCircle },
   custom_request: { label: 'Bajo pedido', colorClass: 'text-[#ffd873]', icon: PackageSearch },
   request_approved: { label: 'Cotización aprobada', colorClass: 'text-[#7ef0a6]', icon: Check },
-  order_cancelled: { label: 'Pedido cancelado', colorClass: 'text-[#ff9fb6]', icon: XCircle },
-  request_cancelled: { label: 'Encargo cancelado', colorClass: 'text-[#ff9fb6]', icon: XCircle },
+  order_cancelled: { label: 'Pedido cancelado', colorClass: 'text-[#ff8f8f]', icon: XCircle },
+  request_cancelled: { label: 'Encargo cancelado', colorClass: 'text-[#ff8f8f]', icon: XCircle },
+  account_created: { label: 'Nueva cuenta', colorClass: 'text-[#ff5cae]', icon: UserPlus },
 };
 
 export function AdminAlertsTab({
@@ -161,6 +163,15 @@ export function AdminAlertsTab({
         contactEmail,
         reservationNote,
         demoMode,
+        secondaryPhone: storeSettings.secondaryPhone,
+        instagramUrl: storeSettings.instagramUrl,
+        tiktokUrl: storeSettings.tiktokUrl,
+        facebookUrl: storeSettings.facebookUrl,
+        youtubeUrl: storeSettings.youtubeUrl,
+        xUrl: storeSettings.xUrl,
+        telegramUrl: storeSettings.telegramUrl,
+        locationText: storeSettings.locationText,
+        scheduleText: storeSettings.scheduleText,
       });
       onStoreSettingsUpdated(saved);
       onFlash('Contacto del dueño y ajustes de tienda guardados en Firebase.');
@@ -181,13 +192,13 @@ export function AdminAlertsTab({
     <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Left: Real-time Developer Notifications Inbox */}
       <div className="lg:col-span-7 space-y-4">
-        <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#e8f4ff] flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#6cc4ff]" />
+            <h2 className="font-display text-lg font-bold text-[#eef7ff] flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#5cd1ff]" />
               <span>Alertas para desarrolladores</span>
             </h2>
-            <p className="text-xs text-[#98c0eb] mt-0.5">
+            <p className="text-xs text-[#a1d0f8] mt-0.5">
               Todas las reservas, pedidos y solicitudes llegan en tiempo real a todos los desarrolladores autorizados.
             </p>
           </div>
@@ -195,12 +206,12 @@ export function AdminAlertsTab({
             <button
               type="button"
               onClick={() => void handleRequestBrowserNotif()}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-[#3a7be0] bg-[#123780] hover:bg-[#1761db] text-xs font-semibold text-[#e8f4ff] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-[#2e84f0] bg-[#123c8a] hover:bg-[#1558d6] text-xs font-semibold text-[#eef7ff] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {notifPerm === 'denied' ? (
-                <BellOff className="w-3.5 h-3.5 text-[#ff9fb6]" />
+                <BellOff className="w-3.5 h-3.5 text-[#ff8f8f]" />
               ) : (
-                <Bell className="w-3.5 h-3.5 text-[#6cc4ff]" />
+                <Bell className="w-3.5 h-3.5 text-[#5cd1ff]" />
               )}
               <span>
                 {notifPerm === 'denied' ? 'Permiso bloqueado' : 'Activar alertas push'}
@@ -210,12 +221,12 @@ export function AdminAlertsTab({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex p-1 rounded-lg bg-[#081d48] border border-[#224e9e] gap-0.5 text-xs">
+          <div className="inline-flex p-1 rounded-lg bg-[#08204f] border border-[#2157b3] gap-0.5 text-xs">
             <button
               type="button"
               onClick={() => setFilter('all')}
               className={`px-3 py-1 rounded-md font-semibold cursor-pointer ${
-                filter === 'all' ? 'bg-[#1761db] text-[#e8f4ff]' : 'text-[#a6c8f0]'
+                filter === 'all' ? 'bg-[#1558d6] text-[#eef7ff]' : 'text-[#b0d9ff]'
               }`}
             >
               Todas ({notifications.length})
@@ -224,7 +235,7 @@ export function AdminAlertsTab({
               type="button"
               onClick={() => setFilter('unread')}
               className={`px-3 py-1 rounded-md font-semibold cursor-pointer ${
-                filter === 'unread' ? 'bg-[#1761db] text-[#e8f4ff]' : 'text-[#a6c8f0]'
+                filter === 'unread' ? 'bg-[#1558d6] text-[#eef7ff]' : 'text-[#b0d9ff]'
               }`}
             >
               Sin leer ({unreadList.length})
@@ -236,12 +247,12 @@ export function AdminAlertsTab({
               type="button"
               disabled={markingAll}
               onClick={() => void handleMarkAllRead()}
-              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-[#2a5ab3] bg-[#0c2861] hover:bg-[#143a85] text-xs font-semibold text-[#cbe3fc] cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-[#2864c4] bg-[#0c2d6e] hover:bg-[#144091] text-xs font-semibold text-[#d4efff] cursor-pointer disabled:opacity-60"
             >
               {markingAll ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <CheckCheck className="w-3.5 h-3.5 text-[#6cc4ff]" />
+                <CheckCheck className="w-3.5 h-3.5 text-[#5cd1ff]" />
               )}
               <span>Marcar todas leídas</span>
             </button>
@@ -249,7 +260,7 @@ export function AdminAlertsTab({
         </div>
 
         {visibleList.length === 0 ? (
-          <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-10 text-center text-sm text-[#a6c8f0]">
+          <div className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-10 text-center text-sm text-[#b0d9ff]">
             {filter === 'unread'
               ? 'No tienes notificaciones pendientes por revisar.'
               : 'Todavía no hay alertas. Cuando un cliente pida o reserve una figura aparecerá aquí al instante.'}
@@ -272,8 +283,8 @@ export function AdminAlertsTab({
                   key={n.id}
                   className={`rounded-xl border p-4 space-y-2.5 transition-colors ${
                     n.read
-                      ? 'bg-[#081d48] border-[#1d448f]'
-                      : 'bg-[#0c2861] border-[#4fb7ff]/70 shadow-md'
+                      ? 'bg-[#08204f] border-[#1b4ba1]'
+                      : 'bg-[#0c2d6e] border-[#38bdf8]/70 shadow-md'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -283,40 +294,40 @@ export function AdminAlertsTab({
                           <Icon className="w-3.5 h-3.5 shrink-0" />
                           <span>{meta.label}</span>
                         </span>
-                        <span className="font-mono text-[#8eb8e8]">{n.referenceCode}</span>
+                        <span className="font-mono text-[#96c9f7]">{n.referenceCode}</span>
                         {!n.read && (
-                          <span className="text-[#4fb7ff] font-semibold">· Nueva</span>
+                          <span className="text-[#38bdf8] font-semibold">· Nueva</span>
                         )}
                       </div>
-                      <h3 className="font-semibold text-sm text-[#e8f4ff] leading-snug">
+                      <h3 className="font-semibold text-sm text-[#eef7ff] leading-snug">
                         {n.title}
                       </h3>
                     </div>
                     {n.amountUsd > 0 && (
-                      <span className="text-sm font-bold text-[#6cc4ff] tabular-nums shrink-0">
+                      <span className="text-sm font-bold text-[#5cd1ff] tabular-nums shrink-0">
                         {formatMxn(n.amountUsd)}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs text-[#cbe3fc] leading-relaxed">{n.message}</p>
+                  <p className="text-xs text-[#d4efff] leading-relaxed">{n.message}</p>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#8eb8e8] pt-1 border-t border-[#1c428a]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#96c9f7] pt-1 border-t border-[#1a489c]">
                     <span>
-                      Cliente: <strong className="text-[#e8f4ff]">{n.customerName}</strong>
+                      Cliente: <strong className="text-[#eef7ff]">{n.customerName}</strong>
                     </span>
                     {n.customerEmail && (
                       <a
                         href={`mailto:${n.customerEmail}`}
-                        className="inline-flex items-center gap-1 hover:text-[#6cc4ff]"
+                        className="inline-flex items-center gap-1 hover:text-[#5cd1ff]"
                       >
                         <Mail className="w-3 h-3" />
                         <span>{n.customerEmail}</span>
                       </a>
                     )}
                     {n.customerPhone && (
-                      <span className="inline-flex items-center gap-1 tabular-nums text-[#cbe3fc]">
-                        <Phone className="w-3 h-3 text-[#6cc4ff]" />
+                      <span className="inline-flex items-center gap-1 tabular-nums text-[#d4efff]">
+                        <Phone className="w-3 h-3 text-[#5cd1ff]" />
                         <span>{n.customerPhone}</span>
                       </span>
                     )}
@@ -343,7 +354,7 @@ export function AdminAlertsTab({
                       <button
                         type="button"
                         onClick={() => onGoToSection('orders')}
-                        className="px-2.5 h-8 rounded-md border border-[#2a5ab3] bg-[#071c47] hover:bg-[#123780] text-xs text-[#cbe3fc] cursor-pointer"
+                        className="px-2.5 h-8 rounded-md border border-[#2864c4] bg-[#061c45] hover:bg-[#123c8a] text-xs text-[#d4efff] cursor-pointer"
                       >
                         Ver en Pedidos
                       </button>
@@ -355,7 +366,7 @@ export function AdminAlertsTab({
                       <button
                         type="button"
                         onClick={() => onGoToSection('requests')}
-                        className="px-2.5 h-8 rounded-md border border-[#2a5ab3] bg-[#071c47] hover:bg-[#123780] text-xs text-[#cbe3fc] cursor-pointer"
+                        className="px-2.5 h-8 rounded-md border border-[#2864c4] bg-[#061c45] hover:bg-[#123c8a] text-xs text-[#d4efff] cursor-pointer"
                       >
                         Ver en Bajo pedido
                       </button>
@@ -365,7 +376,7 @@ export function AdminAlertsTab({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleToggleRead(n)}
-                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-md border border-[#2a5ab3] bg-[#071c47] hover:bg-[#123780] text-xs text-[#a6c8f0] hover:text-[#e8f4ff] cursor-pointer disabled:opacity-50 ml-auto"
+                      className="inline-flex items-center gap-1 px-2.5 h-8 rounded-md border border-[#2864c4] bg-[#061c45] hover:bg-[#123c8a] text-xs text-[#b0d9ff] hover:text-[#eef7ff] cursor-pointer disabled:opacity-50 ml-auto"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>{n.read ? 'Marcar no leída' : 'Marcar leída'}</span>
@@ -376,14 +387,14 @@ export function AdminAlertsTab({
                       disabled={isBusy}
                       onClick={() => void handleDelete(n.id)}
                       aria-label="Eliminar notificación"
-                      className="p-1.5 text-[#8eb8e8] hover:text-[#ff9fb6] cursor-pointer disabled:opacity-50"
+                      className="p-1.5 text-[#96c9f7] hover:text-[#ff8f8f] cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
                   {n.read && n.readBy && (
-                    <p className="text-[10px] text-[#6f96c4]">
+                    <p className="text-[10px] text-[#72a6db]">
                       Revisada por {n.readBy}
                     </p>
                   )}
@@ -398,20 +409,20 @@ export function AdminAlertsTab({
       <aside className="lg:col-span-5">
         <form
           onSubmit={(e) => void handleSaveSettings(e)}
-          className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-5 space-y-4"
+          className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-5 space-y-4"
         >
-          <div className="border-b border-[#1f4794] pb-3">
-            <h2 className="font-display text-lg font-bold text-[#e8f4ff] flex items-center gap-2">
-              <MessageCircle className="w-4 h-4 text-[#6cc4ff]" />
+          <div className="border-b border-[#1e4fa8] pb-3">
+            <h2 className="font-display text-lg font-bold text-[#eef7ff] flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-[#5cd1ff]" />
               <span>Contacto del dueño y reservas</span>
             </h2>
-            <p className="text-xs text-[#98c0eb] mt-0.5">
-              Los clientes usarán este número cuando toquen <strong className="text-[#e8f4ff]">Reservar con el dueño</strong> o confirmen un pedido.
+            <p className="text-xs text-[#a1d0f8] mt-0.5">
+              Los clientes usarán este número cuando toquen <strong className="text-[#eef7ff]">Reservar con el dueño</strong> o confirmen un pedido.
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+            <label className="block text-xs font-medium text-[#d4efff] mb-1">
               Nombre de contacto / tienda *
             </label>
             <input
@@ -422,12 +433,12 @@ export function AdminAlertsTab({
               value={ownerName}
               onChange={(e) => setOwnerName(e.target.value)}
               placeholder="Ej. Daniel — Daniels Toys"
-              className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+              className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#72a6db]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+            <label className="block text-xs font-medium text-[#d4efff] mb-1">
               Celular / WhatsApp del dueño (Ecuador)
             </label>
             <input
@@ -436,9 +447,9 @@ export function AdminAlertsTab({
               value={whatsappInput}
               onChange={(e) => setWhatsappInput(e.target.value)}
               placeholder="Ej. 0991234567 o 593991234567"
-              className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm font-mono text-[#e8f4ff] placeholder:text-[#6f96c4]"
+              className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm font-mono text-[#eef7ff] placeholder:text-[#72a6db]"
             />
-            <p className="mt-1 text-[11px] text-[#8eb8e8]">
+            <p className="mt-1 text-[11px] text-[#96c9f7]">
               {normalizeEcuadorWhatsAppDigits(whatsappInput).length >= 8 ? (
                 <>
                   Se enlazará a WhatsApp como{' '}
@@ -451,7 +462,7 @@ export function AdminAlertsTab({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+            <label className="block text-xs font-medium text-[#d4efff] mb-1">
               Correo de respaldo
             </label>
             <input
@@ -460,12 +471,12 @@ export function AdminAlertsTab({
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
-              className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+              className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#72a6db]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+            <label className="block text-xs font-medium text-[#d4efff] mb-1">
               Mensaje al reservar una figura
             </label>
             <textarea
@@ -473,20 +484,20 @@ export function AdminAlertsTab({
               maxLength={BLUEPRINT_LIMITS.reservationNoteMax}
               value={reservationNote}
               onChange={(e) => setReservationNote(e.target.value)}
-              className="w-full p-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-xs sm:text-sm text-[#e8f4ff] leading-relaxed"
+              className="w-full p-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-xs sm:text-sm text-[#eef7ff] leading-relaxed"
             />
           </div>
 
-          <label className="flex items-start gap-2.5 text-xs text-[#cbe3fc] cursor-pointer pt-1">
+          <label className="flex items-start gap-2.5 text-xs text-[#d4efff] cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={demoMode}
               onChange={(e) => setDemoMode(e.target.checked)}
-              className="accent-[#4fb7ff] mt-0.5"
+              className="accent-[#38bdf8] mt-0.5"
             />
             <span>
-              <strong className="text-[#e8f4ff] block">Mostrar aviso de Fase Demo</strong>
-              <span className="text-[#8eb8e8]">
+              <strong className="text-[#eef7ff] block">Mostrar aviso de Fase Demo</strong>
+              <span className="text-[#96c9f7]">
                 Indica discretamente en la tienda que está en fase demo y que las reservas se coordinan con el dueño.
               </span>
             </span>
@@ -495,7 +506,7 @@ export function AdminAlertsTab({
           <button
             type="submit"
             disabled={savingSettings}
-            className="w-full h-10 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            className="w-full h-10 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] text-[#041533] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
           >
             {savingSettings ? (
               <Loader2 className="w-4 h-4 animate-spin" />

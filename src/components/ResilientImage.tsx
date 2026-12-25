@@ -171,7 +171,7 @@ export function ResilientImage({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center bg-white text-[#143d7a] p-4 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-white text-[#134285] p-4 text-center ${className}`}
       >
         <Package className="w-8 h-8 mb-2 opacity-65 shrink-0" strokeWidth={1.5} />
         <span className="text-xs font-medium leading-snug max-w-[16ch] opacity-85 line-clamp-2">

@@ -169,6 +169,15 @@ export interface StoreSettings {
   contactEmail: string;
   reservationNote: string;
   demoMode: boolean;
+  secondaryPhone: string;
+  instagramUrl: string;
+  tiktokUrl: string;
+  facebookUrl: string;
+  youtubeUrl: string;
+  xUrl: string;
+  telegramUrl: string;
+  locationText: string;
+  scheduleText: string;
   updatedAtMs: number;
 }
 
@@ -178,7 +187,64 @@ export type AdminNotificationType =
   | 'reservation'
   | 'order_cancelled'
   | 'request_approved'
-  | 'request_cancelled';
+  | 'request_cancelled'
+  | 'account_created';
+
+export type AccountAuthProvider = 'password' | 'google.com';
+export type AccountStatus = 'active' | 'restricted';
+
+export interface AccountRegistryRecord {
+  userId: string;
+  email: string;
+  displayName: string;
+  authProvider: AccountAuthProvider;
+  emailVerified: boolean;
+  phone: string;
+  city: string;
+  state: string;
+  accountStatus: AccountStatus;
+  loginCount: number;
+  lastLoginAtMs: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export type SecurityEventType =
+  | 'signup_verified'
+  | 'login_success'
+  | 'password_reset_requested'
+  | 'address_locked'
+  | 'console_unlocked'
+  | 'console_locked'
+  | 'console_unlock_failed'
+  | 'console_password_set'
+  | 'console_password_rotated'
+  | 'pii_revealed'
+  | 'account_status_changed'
+  | 'admin_role_changed';
+
+export type SecuritySeverity = 'info' | 'warning' | 'critical';
+
+export interface ConsoleVaultRecord {
+  saltHex: string;
+  hashHex: string;
+  iterations: number;
+  createdBy: string;
+  updatedBy: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface SecurityLog {
+  id: string;
+  userId: string;
+  actorEmail: string;
+  eventType: SecurityEventType;
+  severity: SecuritySeverity;
+  targetUid: string;
+  detail: string;
+  createdAtMs: number;
+}
 
 export interface AdminNotification {
   id: string;
@@ -253,9 +319,15 @@ export const BLUEPRINT_LIMITS = {
   ownerNameMin: 2,
   ownerNameMax: 80,
   whatsappPhoneMax: 20,
+  secondaryPhoneMax: 25,
+  socialUrlMax: 200,
+  locationTextMax: 160,
+  scheduleTextMax: 120,
   reservationNoteMax: 300,
   notifTitleMax: 140,
   notifMessageMax: 500,
   notifProductMax: 140,
   notifRefMax: 32,
+  securityDetailMax: 300,
+  displayNameMax: 100,
 } as const;

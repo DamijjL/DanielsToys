@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Bell,
   Home,
@@ -8,10 +7,8 @@ import {
   ShoppingBag,
   Truck,
   User as UserIcon,
-  X,
 } from 'lucide-react';
-import { BRAND_LOGO_URL, FREE_SHIPPING_THRESHOLD_MXN } from '../data/catalog';
-import { formatMxn } from '../lib/shipping';
+import { BRAND_LOGO_URL } from '../data/catalog';
 import type { ActiveTab } from '../types/store';
 import { ResilientImage } from './ResilientImage';
 
@@ -23,7 +20,6 @@ interface NavbarProps {
   isAdmin: boolean;
   unreadAdminAlerts?: number;
   onOpenAdminAlerts?: () => void;
-  demoMode?: boolean;
 }
 
 const NAV_ITEMS: {
@@ -48,41 +44,10 @@ export function Navbar({
   isAdmin,
   unreadAdminAlerts = 0,
   onOpenAdminAlerts,
-  demoMode = false,
 }: NavbarProps) {
-  const [bannerVisible, setBannerVisible] = useState(true);
-
   return (
     <>
-      {bannerVisible && (
-        <div className="bg-[#041130] text-[#cbe3fc] text-xs px-4 py-2 border-b border-[#1c428a]/60">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-            <span className="hidden sm:block w-5" aria-hidden="true" />
-            <p className="text-center leading-snug truncate">
-              {demoMode && (
-                <>
-                  <span className="font-semibold text-[#6cc4ff]">Fase Demo</span> ·{' '}
-                </>
-              )}
-              Envío asegurado a todo Ecuador · Gratis desde{' '}
-              <span className="font-semibold text-[#e8f4ff] tabular-nums">
-                {formatMxn(FREE_SHIPPING_THRESHOLD_MXN)}
-              </span>{' '}
-              · Cupón <span className="font-mono font-medium text-[#6cc4ff]">DANIELS10</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => setBannerVisible(false)}
-              aria-label="Cerrar aviso de envío"
-              className="p-1 text-[#8eb8e8] hover:text-[#e8f4ff] transition-colors shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      <header className="sticky top-0 z-40 h-16 bg-[#082054]/95 backdrop-blur-md border-b border-[#1f4999]">
+      <header className="sticky top-0 z-40 h-16 bg-[#082152]/95 backdrop-blur-md border-b border-[#ff45a2]/45">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Brand with top-left logo */}
           <button
@@ -95,10 +60,15 @@ export function Navbar({
               src={BRAND_LOGO_URL}
               alt="Logo Daniels Toys"
               loading="eager"
-              className="w-10 h-10 rounded-full object-cover ring-2 ring-[#6cc4ff]/60 group-hover:ring-[#6cc4ff] transition-shadow shrink-0"
+              className="w-10 h-10 rounded-full object-cover ring-2 ring-[#ff45a2]/80 group-hover:ring-[#5cd1ff] transition-shadow shrink-0"
             />
-            <span className="font-display text-lg font-extrabold tracking-tight text-[#e8f4ff] whitespace-nowrap">
-              Daniels Toys
+            <span className="font-display text-xl sm:text-2xl font-black tracking-tight italic whitespace-nowrap pr-1">
+              <span className="bg-gradient-to-r from-[#ffffff] to-[#7dd8ff] bg-clip-text text-transparent">
+                Daniels{' '}
+              </span>
+              <span className="bg-gradient-to-r from-[#ff45a2] via-[#ff7cc3] to-[#5cd1ff] bg-clip-text text-transparent">
+                Toys
+              </span>
             </span>
           </button>
 
@@ -119,8 +89,8 @@ export function Navbar({
                   aria-current={isActive ? 'page' : undefined}
                   className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? 'text-[#e8f4ff] border-[#6cc4ff] font-semibold'
-                      : 'text-[#a6c8f0] border-transparent hover:text-[#e8f4ff] hover:border-[#4b85db]'
+                      ? 'text-[#ff5cae] border-[#ff45a2] font-semibold'
+                      : 'text-[#b0d9ff] border-transparent hover:text-[#eef7ff] hover:border-[#ff45a2]/60'
                   }`}
                 >
                   {item.label}
@@ -137,11 +107,11 @@ export function Navbar({
                 onClick={onOpenAdminAlerts}
                 aria-label={`Alertas de desarrolladores (${unreadAdminAlerts} sin leer)`}
                 title="Alertas de desarrolladores"
-                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#2a5ab3] bg-[#0c2861] hover:bg-[#143a85] text-[#cbe3fc] hover:text-[#e8f4ff] transition-colors cursor-pointer shrink-0"
+                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#2864c4] bg-[#0c2d6e] hover:border-[#ff45a2] hover:bg-[#144091] text-[#d4efff] hover:text-[#eef7ff] transition-colors cursor-pointer shrink-0"
               >
                 <Bell className="w-4 h-4" />
                 {unreadAdminAlerts > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#4fb7ff] text-[#041438] text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none">
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d90b74] text-white text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none">
                     {unreadAdminAlerts > 99 ? '99+' : unreadAdminAlerts}
                   </span>
                 )}
@@ -151,11 +121,11 @@ export function Navbar({
               type="button"
               onClick={onOpenCart}
               aria-label={`Abrir carrito, ${cartCount} artículos`}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1761db] hover:bg-[#2270f0] text-[#e8f4ff] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#d90b74] hover:bg-[#f01c88] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] shadow-sm shadow-[#d90b74]/35"
             >
               <ShoppingBag className="w-4 h-4 shrink-0" />
               <span>Carrito</span>
-              <span className="tabular-nums text-[#cbe3fc]">({cartCount})</span>
+              <span className="tabular-nums text-[#ffe0ef]">({cartCount})</span>
             </button>
           </div>
         </div>
@@ -164,7 +134,7 @@ export function Navbar({
       {/* Mobile bottom tab bar for instant access to each separate section */}
       <nav
         aria-label="Secciones de la tienda"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#05163f]/95 backdrop-blur-md border-t border-[#1f4999] pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#05173b]/95 backdrop-blur-md border-t border-[#1f52ad] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-6 h-16">
           {NAV_ITEMS.map((item) => {
@@ -181,14 +151,14 @@ export function Navbar({
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'text-[#6cc4ff] font-semibold'
-                    : 'text-[#9ec2ec] hover:text-[#e8f4ff]'
+                    ? 'text-[#ff5cae] font-semibold'
+                    : 'text-[#a6d2fa] hover:text-[#eef7ff]'
                 }`}
               >
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-2 h-0.5 bg-[#6cc4ff] rounded-b"
+                    className="absolute top-0 inset-x-2 h-0.5 bg-[#ff45a2] rounded-b"
                   />
                 )}
                 <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={isActive ? 2.1 : 1.75} />

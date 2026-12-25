@@ -680,7 +680,7 @@
     },
     "StoreSettings": {
       "title": "StoreSettings",
-      "description": "Public storefront contact settings (owner WhatsApp phone, reservation message, and demo phase flag) managed exclusively by admins.",
+      "description": "Public storefront contact and social network settings managed exclusively by admins.",
       "type": "object",
       "properties": {
         "ownerName": {
@@ -704,6 +704,49 @@
         "demoMode": {
           "type": "boolean"
         },
+        "secondaryPhone": {
+          "type": "string",
+          "maxLength": 25,
+          "pattern": "^[0-9+\\-\\s()]{0,25}$"
+        },
+        "instagramUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https://.+)$"
+        },
+        "tiktokUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https://.+)$"
+        },
+        "facebookUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https://.+)$"
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https://.+)$"
+        },
+        "xUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https://.+)$"
+        },
+        "telegramUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(|https://.+)$"
+        },
+        "locationText": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "scheduleText": {
+          "type": "string",
+          "maxLength": 120
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -715,6 +758,15 @@
         "contactEmail",
         "reservationNote",
         "demoMode",
+        "secondaryPhone",
+        "instagramUrl",
+        "tiktokUrl",
+        "facebookUrl",
+        "youtubeUrl",
+        "xUrl",
+        "telegramUrl",
+        "locationText",
+        "scheduleText",
         "updatedAt"
       ]
     },
@@ -731,7 +783,8 @@
             "reservation",
             "order_cancelled",
             "request_approved",
-            "request_cancelled"
+            "request_cancelled",
+            "account_created"
           ],
           "maxLength": 24
         },
@@ -808,9 +861,204 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AccountRegistry": {
+      "title": "AccountRegistry",
+      "description": "Safe registered account metadata shown in the developer security console. Never stores passwords or hashes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["password", "google.com"],
+          "maxLength": 24
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 25
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "restricted"],
+          "maxLength": 20
+        },
+        "loginCount": {
+          "type": "number"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "authProvider",
+        "emailVerified",
+        "phone",
+        "city",
+        "state",
+        "accountStatus",
+        "loginCount",
+        "lastLoginAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SecurityLog": {
+      "title": "SecurityLog",
+      "description": "Immutable append-only security audit event record readable only by authorized admins.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "signup_verified",
+            "login_success",
+            "password_reset_requested",
+            "address_locked",
+            "console_unlocked",
+            "console_locked",
+            "console_unlock_failed",
+            "console_password_set",
+            "console_password_rotated",
+            "pii_revealed",
+            "account_status_changed",
+            "admin_role_changed"
+          ],
+          "maxLength": 40
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"],
+          "maxLength": 16
+        },
+        "targetUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "actorEmail",
+        "eventType",
+        "severity",
+        "targetUid",
+        "detail",
+        "createdAt"
+      ]
+    },
+    "ConsoleVault": {
+      "title": "ConsoleVault",
+      "description": "Salted PBKDF2-SHA256 hash of the administrator security console master password (never plaintext).",
+      "type": "object",
+      "properties": {
+        "saltHex": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "hashHex": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "iterations": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "saltHex",
+        "hashHex",
+        "iterations",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
+    "/securityConfig/{docId}": {
+      "schema": { "$ref": "#/entities/ConsoleVault" },
+      "description": "Strictly admin-only PBKDF2-SHA256 hash for the Security Console second-factor master password (docId: consoleVault)."
+    },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Stores verified administrator UIDs for catalog and order management."
@@ -862,6 +1110,14 @@
     "/customRequests/{requestId}": {
       "schema": { "$ref": "#/entities/CustomRequest" },
       "description": "Custom figure import requests (bajo pedido) containing contact PII, strictly readable only by request owner or admin."
+    },
+    "/accountRegistry/{userId}": {
+      "schema": { "$ref": "#/entities/AccountRegistry" },
+      "description": "Registered account metadata (never passwords) scoped strictly to account owner or verified admins."
+    },
+    "/securityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityLog" },
+      "description": "Immutable append-only security audit events readable strictly by verified admins; updates and deletes are forbidden."
     }
   }
 }

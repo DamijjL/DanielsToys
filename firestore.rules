@@ -323,10 +323,14 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll([
-          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode', 'updatedAt'
+          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode',
+          'secondaryPhone', 'instagramUrl', 'tiktokUrl', 'facebookUrl',
+          'youtubeUrl', 'xUrl', 'telegramUrl', 'locationText', 'scheduleText', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode', 'updatedAt'
+          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode',
+          'secondaryPhone', 'instagramUrl', 'tiktokUrl', 'facebookUrl',
+          'youtubeUrl', 'xUrl', 'telegramUrl', 'locationText', 'scheduleText', 'updatedAt'
         ]) &&
         data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80 &&
         data.whatsappPhone is string && data.whatsappPhone.size() <= 20 &&
@@ -334,6 +338,22 @@ service cloud.firestore {
         data.contactEmail is string && data.contactEmail.size() <= 200 &&
         data.reservationNote is string && data.reservationNote.size() <= 300 &&
         data.demoMode is bool &&
+        data.secondaryPhone is string && data.secondaryPhone.size() <= 25 &&
+        data.secondaryPhone.matches('^[0-9+\\-\\s()]{0,25}$') &&
+        data.instagramUrl is string && data.instagramUrl.size() <= 200 &&
+        data.instagramUrl.matches('^(|https://.+)$') &&
+        data.tiktokUrl is string && data.tiktokUrl.size() <= 200 &&
+        data.tiktokUrl.matches('^(|https://.+)$') &&
+        data.facebookUrl is string && data.facebookUrl.size() <= 200 &&
+        data.facebookUrl.matches('^(|https://.+)$') &&
+        data.youtubeUrl is string && data.youtubeUrl.size() <= 200 &&
+        data.youtubeUrl.matches('^(|https://.+)$') &&
+        data.xUrl is string && data.xUrl.size() <= 200 &&
+        data.xUrl.matches('^(|https://.+)$') &&
+        data.telegramUrl is string && data.telegramUrl.size() <= 200 &&
+        data.telegramUrl.matches('^(|https://.+)$') &&
+        data.locationText is string && data.locationText.size() <= 160 &&
+        data.scheduleText is string && data.scheduleText.size() <= 120 &&
         data.updatedAt is timestamp;
     }
 
@@ -349,7 +369,7 @@ service cloud.firestore {
           'read', 'readBy', 'createdAt', 'updatedAt'
         ]) &&
         data.type is string && data.type.size() <= 24 &&
-        data.type in ['order', 'custom_request', 'reservation', 'order_cancelled', 'request_approved', 'request_cancelled'] &&
+        data.type in ['order', 'custom_request', 'reservation', 'order_cancelled', 'request_approved', 'request_cancelled', 'account_created'] &&
         isValidId(data.userId) &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
         data.customerEmail is string && data.customerEmail.size() <= 200 &&
@@ -361,6 +381,75 @@ service cloud.firestore {
         isNonNegNumber(data.amountUsd, 100000) &&
         data.read is bool &&
         data.readBy is string && data.readBy.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccountRegistry(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'email', 'displayName', 'authProvider', 'emailVerified',
+          'phone', 'city', 'state', 'accountStatus', 'loginCount',
+          'lastLoginAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'email', 'displayName', 'authProvider', 'emailVerified',
+          'phone', 'city', 'state', 'accountStatus', 'loginCount',
+          'lastLoginAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.authProvider is string && data.authProvider.size() <= 24 &&
+        data.authProvider in ['password', 'google.com'] &&
+        data.emailVerified is bool &&
+        data.phone is string && data.phone.size() <= 25 &&
+        data.city is string && data.city.size() <= 80 &&
+        data.state is string && data.state.size() <= 80 &&
+        data.accountStatus is string && data.accountStatus.size() <= 20 &&
+        data.accountStatus in ['active', 'restricted'] &&
+        data.loginCount is int && data.loginCount >= 1 && data.loginCount <= 1000000 &&
+        data.lastLoginAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityLog(data) {
+      return data.keys().hasAll([
+          'userId', 'actorEmail', 'eventType', 'severity', 'targetUid', 'detail', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'actorEmail', 'eventType', 'severity', 'targetUid', 'detail', 'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.actorEmail is string && data.actorEmail.size() <= 200 &&
+        data.eventType is string && data.eventType.size() <= 40 &&
+        data.eventType in [
+          'signup_verified', 'login_success', 'password_reset_requested', 'address_locked',
+          'console_unlocked', 'console_locked', 'console_unlock_failed',
+          'console_password_set', 'console_password_rotated',
+          'pii_revealed', 'account_status_changed', 'admin_role_changed'
+        ] &&
+        data.severity is string && data.severity.size() <= 16 &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        data.targetUid is string && data.targetUid.size() <= 128 &&
+        data.detail is string && data.detail.size() >= 2 && data.detail.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidConsoleVault(data) {
+      return data.keys().hasAll([
+          'saltHex', 'hashHex', 'iterations', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'saltHex', 'hashHex', 'iterations', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.saltHex is string && data.saltHex.size() == 64 &&
+        data.saltHex.matches('^[a-f0-9]{64}$') &&
+        data.hashHex is string && data.hashHex.size() == 64 &&
+        data.hashHex.matches('^[a-f0-9]{64}$') &&
+        data.iterations is int && data.iterations >= 100000 && data.iterations <= 600000 &&
+        isValidId(data.createdBy) &&
+        isValidId(data.updatedBy) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -719,7 +808,9 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         isAdmin() &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode', 'updatedAt'
+          'ownerName', 'whatsappPhone', 'contactEmail', 'reservationNote', 'demoMode',
+          'secondaryPhone', 'instagramUrl', 'tiktokUrl', 'facebookUrl',
+          'youtubeUrl', 'xUrl', 'telegramUrl', 'locationText', 'scheduleText', 'updatedAt'
         ]);
 
       allow delete: if false;
@@ -752,6 +843,102 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readBy', 'updatedAt']);
 
       allow delete: if isVerified() && isValidId(notifId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // /accountRegistry/{userId} — Safe Account Metadata (NEVER Passwords)
+    // -------------------------------------------------------------------------
+    match /accountRegistry/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerified() && isAdmin();
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        isValidAccountRegistry(incoming(), userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().emailVerified == request.auth.token.email_verified &&
+        incoming().accountStatus == 'active' &&
+        incoming().loginCount == 1 &&
+        incoming().lastLoginAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() && isValidId(userId) &&
+        isValidAccountRegistry(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isOwner(userId) &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().authProvider == existing().authProvider &&
+            incoming().emailVerified == request.auth.token.email_verified &&
+            incoming().loginCount >= existing().loginCount &&
+            incoming().loginCount <= existing().loginCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'emailVerified', 'phone', 'city', 'state',
+              'loginCount', 'lastLoginAt', 'updatedAt'
+            ])
+          ) || (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'accountStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /securityLogs/{logId} — Immutable Append-Only Audit Trail
+    // -------------------------------------------------------------------------
+    match /securityLogs/{logId} {
+      allow get: if isVerified() && isValidId(logId) && isAdmin();
+      allow list: if isVerified() && isAdmin();
+
+      allow create: if isVerified() && isValidId(logId) &&
+        isValidSecurityLog(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
+        incoming().createdAt == request.time && (
+          incoming().eventType in [
+            'signup_verified', 'login_success', 'password_reset_requested', 'address_locked'
+          ] || isAdmin()
+        );
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /securityConfig/{docId} — Console Master Password Hash (Admin-Only)
+    // -------------------------------------------------------------------------
+    match /securityConfig/{docId} {
+      allow get: if isVerified() && isValidId(docId) && docId == 'consoleVault' && isAdmin();
+      allow list: if false;
+
+      allow create: if isVerified() && isValidId(docId) && docId == 'consoleVault' &&
+        isValidConsoleVault(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() && isValidId(docId) && docId == 'consoleVault' &&
+        isValidConsoleVault(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'saltHex', 'hashHex', 'iterations', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
     }
   }
 }

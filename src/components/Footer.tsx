@@ -17,26 +17,31 @@ export function Footer({ onNavigate, onOpenCart, isAdmin, storeSettings }: Foote
   const formattedPhone = formatWhatsAppDisplay(storeSettings.whatsappPhone);
 
   return (
-    <footer className="mt-auto bg-[#05163f] text-[#c7ddf7] border-t border-white/10">
+    <footer className="mt-auto bg-[#05173b] text-[#cfeaff] border-t-2 border-[#d90b74]/75">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 md:py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/10">
           <div className="md:col-span-5 space-y-3">
-            <span className="block font-display text-lg font-extrabold text-white tracking-tight">
-              Daniels Toys
+            <span className="inline-block font-display text-xl font-black italic tracking-tight pr-1">
+              <span className="bg-gradient-to-r from-[#ffffff] to-[#7dd8ff] bg-clip-text text-transparent">
+                Daniels{' '}
+              </span>
+              <span className="bg-gradient-to-r from-[#ff45a2] via-[#ff7cc3] to-[#5cd1ff] bg-clip-text text-transparent">
+                Toys
+              </span>
             </span>
-            <p className="text-xs sm:text-sm text-[#a8c5e8] leading-relaxed max-w-sm">
+            <p className="text-xs sm:text-sm text-[#b0d5f5] leading-relaxed max-w-sm">
               Figuras coleccionables de anime con empaque reforzado para vitrina y seguimiento de envío en todo Ecuador.
             </p>
             {storeSettings.demoMode && (
-              <p className="text-xs text-[#6cc4ff]">
-                Versión en fase demo · Reservas coordinadas directamente con el dueño.
+              <p className="text-xs text-[#5cd1ff]">
+                Versión en fase demo v0.1.1 · Reservas coordinadas directamente con el dueño.
               </p>
             )}
           </div>
 
           <div className="md:col-span-3 space-y-2.5 text-sm">
             <p className="font-display font-semibold text-white">Tienda</p>
-            <ul className="space-y-1.5 text-xs text-[#a8c5e8]">
+            <ul className="space-y-1.5 text-xs text-[#b0d5f5]">
               <li>
                 <button type="button" onClick={() => onNavigate('tienda')} className="hover:text-white cursor-pointer">
                   Inicio
@@ -67,7 +72,7 @@ export function Footer({ onNavigate, onOpenCart, isAdmin, storeSettings }: Foote
 
           <div className="md:col-span-4 space-y-2.5 text-sm">
             <p className="font-display font-semibold text-white">Atención y reservas</p>
-            <ul className="space-y-1.5 text-xs text-[#a8c5e8]">
+            <ul className="space-y-1.5 text-xs text-[#b0d5f5]">
               <li>
                 <button type="button" onClick={() => onNavigate('pedidos')} className="hover:text-white cursor-pointer">
                   Rastrear mis pedidos
@@ -92,25 +97,25 @@ export function Footer({ onNavigate, onOpenCart, isAdmin, storeSettings }: Foote
                   </a>
                 </li>
               ) : (
-                <li className="pt-1 text-[#98c0eb]">
-                  WhatsApp directo del dueño: próximamente · Puedes reservar desde cada figura.
+                <li className="pt-1 text-[#a1d0f8]">
+                  WhatsApp directo del dueño: próximamente · Puedes reservar al final de Inicio.
                 </li>
               )}
               {isAdmin && (
                 <li>
-                  <button type="button" onClick={() => onNavigate('admin')} className="text-[#7ec9ff] hover:text-white cursor-pointer">
+                  <button type="button" onClick={() => onNavigate('admin')} className="text-[#7dd8ff] hover:text-white cursor-pointer">
                     Panel de administración
                   </button>
                 </li>
               )}
-              <li className="pt-1 text-[#8eb0da]">
+              <li className="pt-1 text-[#94c3ed]">
                 Despacho de lunes a viernes · 9:00 a 18:00 h
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#8eb0da]">
+        <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#94c3ed]">
           <p>© {new Date().getFullYear()} Daniels Toys. Todos los derechos reservados.</p>
           <p>Precios expresados en dólares estadounidenses (USD).</p>
         </div>

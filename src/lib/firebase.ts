@@ -1,7 +1,19 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  getAuth,
+  GoogleAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { recordAppIssue } from './diagnostics';
 
 /**
  * Inicialización de Firebase para Daniels Toys.
@@ -17,6 +29,17 @@ export const db = firebaseConfig.firestoreDatabaseId
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export {
+  createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  updateProfile,
+};
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const ADMIN_BOOTSTRAP_EMAILS = [
@@ -73,6 +96,11 @@ export function handleFirestoreError(
     operationType,
     path,
   };
+  recordAppIssue(
+    'Base de datos',
+    `Error en ${operationType}${path ? ` (${path.split('/')[0]})` : ''}: ${errInfo.error}`,
+    'error',
+  );
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }

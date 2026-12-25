@@ -46,18 +46,18 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#071c47] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#0c2861] border border-[#224e9e] rounded-xl p-8 text-center">
-            <h1 className="font-display text-2xl font-bold text-[#e8f4ff] mb-3">
+        <div className="min-h-screen bg-[#061c45] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-8 text-center">
+            <h1 className="font-display text-2xl font-bold text-[#eef7ff] mb-3">
               Algo salió mal
             </h1>
-            <p className="text-sm text-[#a6c8f0] leading-relaxed mb-6">
+            <p className="text-sm text-[#b0d9ff] leading-relaxed mb-6">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={this.handleReload}
-              className="px-5 py-2.5 rounded-lg bg-[#1761db] text-[#e8f4ff] text-sm font-semibold hover:bg-[#2270f0] transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[#1558d6] text-[#eef7ff] text-sm font-semibold hover:bg-[#206bf0] transition-colors cursor-pointer"
             >
               Recargar tienda
             </button>

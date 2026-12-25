@@ -14,7 +14,6 @@ import {
   User as UserIcon,
   Wallet,
 } from 'lucide-react';
-import { FREE_SHIPPING_THRESHOLD_MXN } from '../data/catalog';
 import { formatMxn } from '../lib/shipping';
 import {
   buildReservationWhatsAppMessage,
@@ -160,14 +159,14 @@ export function HomeOverview({
       id: 'catalogo',
       title: 'Catálogo',
       meta: `${catalogCount} ${catalogCount === 1 ? 'figura activa' : 'figuras activas'}`,
-      description: 'Busca por nombre, filtra por franquicia, revisa tus favoritos y elige protector acrílico.',
+      description: 'Busca por nombre, filtra por franquicia y revisa tus figuras favoritas.',
       action: 'Ver figuras',
       icon: LayoutGrid,
     },
     {
       id: 'envios',
       title: 'Envíos',
-      meta: `Gratis desde ${formatMxn(FREE_SHIPPING_THRESHOLD_MXN)}`,
+      meta: '24 provincias · Tarifas claras',
       description: 'Calcula costo y tiempo por código postal para Sierra, Costa, Amazonía y Galápagos.',
       action: 'Calcular envío',
       icon: Truck,
@@ -198,16 +197,16 @@ export function HomeOverview({
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-14">
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-[#1f4794]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-[#1e4fa8]">
           <div>
-            <p className="text-xs font-semibold text-[#6cc4ff] tracking-wide mb-1.5">
+            <p className="text-xs font-semibold text-[#ff5cae] tracking-wide mb-1.5">
               Accesos directos
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#e8f4ff] tracking-tight">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-[#ffffff] via-[#7dd8ff] to-[#ff5cae] bg-clip-text text-transparent">
               Secciones de la tienda
             </h2>
           </div>
-          <p className="text-xs sm:text-sm text-[#98c0eb] max-w-md">
+          <p className="text-xs sm:text-sm text-[#a1d0f8] max-w-md">
             Cada área abre en su propia vista para navegar más rápido desde celular o computador.
           </p>
         </div>
@@ -220,31 +219,31 @@ export function HomeOverview({
                 key={sec.id}
                 type="button"
                 onClick={() => onNavigate(sec.id)}
-                className="group text-left bg-[#0c2861] hover:bg-[#103275] border border-[#224e9e] hover:border-[#6cc4ff] rounded-xl p-5 sm:p-6 flex flex-col justify-between gap-5 transition-colors cursor-pointer"
+                className="group text-left bg-[#0c2d6e] hover:bg-[#103780] border border-[#2157b3] hover:border-[#ff45a2] rounded-xl p-5 sm:p-6 flex flex-col justify-between gap-5 transition-colors cursor-pointer"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#082054] border border-[#2956a8] flex items-center justify-center text-[#6cc4ff] group-hover:border-[#6cc4ff]/70 transition-colors">
+                    <div className="w-10 h-10 rounded-lg bg-[#082152] border border-[#2660bd] flex items-center justify-center text-[#5cd1ff] group-hover:text-[#ff5cae] group-hover:border-[#ff45a2]/80 transition-colors">
                       <Icon className="w-5 h-5" strokeWidth={1.75} />
                     </div>
-                    <ArrowUpRight className="w-4 h-4 text-[#7caae0] group-hover:text-[#6cc4ff] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    <ArrowUpRight className="w-4 h-4 text-[#80bcf0] group-hover:text-[#ff5cae] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </div>
 
                   <div>
-                    <h3 className="font-display text-lg font-bold text-[#e8f4ff]">
+                    <h3 className="font-display text-lg font-bold text-[#eef7ff]">
                       {sec.title}
                     </h3>
-                    <p className="text-xs font-medium text-[#6cc4ff] tabular-nums mt-0.5">
+                    <p className="text-xs font-medium text-[#5cd1ff] tabular-nums mt-0.5">
                       {sec.meta}
                     </p>
                   </div>
 
-                  <p className="text-xs sm:text-sm text-[#a8caf0] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#b5dcff] leading-relaxed">
                     {sec.description}
                   </p>
                 </div>
 
-                <span className="text-xs font-semibold text-[#e8f4ff] group-hover:text-[#6cc4ff] transition-colors">
+                <span className="text-xs font-semibold text-[#eef7ff] group-hover:text-[#ff5cae] transition-colors">
                   {sec.action} →
                 </span>
               </button>
@@ -253,38 +252,38 @@ export function HomeOverview({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-[#1f4794]">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-[#1e4fa8]">
         <div className="flex items-start gap-3.5">
-          <ShieldCheck className="w-5 h-5 text-[#6cc4ff] shrink-0 mt-0.5" strokeWidth={1.75} />
+          <ShieldCheck className="w-5 h-5 text-[#5cd1ff] shrink-0 mt-0.5" strokeWidth={1.75} />
           <div>
-            <h3 className="font-display text-sm font-bold text-[#e8f4ff]">
+            <h3 className="font-display text-sm font-bold text-[#eef7ff]">
               Empaque para coleccionistas
             </h3>
-            <p className="text-xs text-[#9ec2ec] leading-relaxed mt-1">
+            <p className="text-xs text-[#a6d2fa] leading-relaxed mt-1">
               Doble caja, burbuja de alta densidad y esquineros rígidos para proteger cada sello.
             </p>
           </div>
         </div>
 
         <div className="flex items-start gap-3.5">
-          <Truck className="w-5 h-5 text-[#6cc4ff] shrink-0 mt-0.5" strokeWidth={1.75} />
+          <Truck className="w-5 h-5 text-[#5cd1ff] shrink-0 mt-0.5" strokeWidth={1.75} />
           <div>
-            <h3 className="font-display text-sm font-bold text-[#e8f4ff]">
+            <h3 className="font-display text-sm font-bold text-[#eef7ff]">
               Cobertura en las 24 provincias
             </h3>
-            <p className="text-xs text-[#9ec2ec] leading-relaxed mt-1">
+            <p className="text-xs text-[#a6d2fa] leading-relaxed mt-1">
               Despachos por Servientrega, Urbano y Tramaco con número de guía en tu historial.
             </p>
           </div>
         </div>
 
         <div className="flex items-start gap-3.5">
-          <Wallet className="w-5 h-5 text-[#6cc4ff] shrink-0 mt-0.5" strokeWidth={1.75} />
+          <Wallet className="w-5 h-5 text-[#5cd1ff] shrink-0 mt-0.5" strokeWidth={1.75} />
           <div>
-            <h3 className="font-display text-sm font-bold text-[#e8f4ff]">
+            <h3 className="font-display text-sm font-bold text-[#eef7ff]">
               Pagos flexibles en USD
             </h3>
-            <p className="text-xs text-[#9ec2ec] leading-relaxed mt-1">
+            <p className="text-xs text-[#a6d2fa] leading-relaxed mt-1">
               Transferencia bancaria, Deuna!, tarjeta o contra entrega según tu ciudad.
             </p>
           </div>
@@ -292,21 +291,21 @@ export function HomeOverview({
       </div>
 
       {/* Owner Reservation Section — Placed at the very end of Inicio */}
-      <div className="pt-8 border-t border-[#1f4794]">
-        <div className="bg-[#0c2861] border border-[#2956a8] rounded-xl p-6 sm:p-7 space-y-5">
+      <div className="pt-8 border-t border-[#1e4fa8]">
+        <div className="bg-[#0c2d6e] border border-[#ff45a2]/50 rounded-xl p-6 sm:p-7 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-lg bg-[#081d48] border border-[#3a7be0] flex items-center justify-center text-[#6cc4ff] shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-[#08204f] border border-[#ff45a2]/70 flex items-center justify-center text-[#ff5cae] shrink-0">
                 <MessageCircle className="w-5 h-5" strokeWidth={1.75} />
               </div>
               <div>
-                <p className="text-xs font-semibold text-[#6cc4ff] tracking-wide">
+                <p className="text-xs font-semibold text-[#ff5cae] tracking-wide">
                   Atención directa · {storeSettings.ownerName}
                 </p>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-[#e8f4ff] mt-0.5">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#ff5cae] via-[#d4f3ff] to-[#38bdf8] bg-clip-text text-transparent mt-0.5">
                   Reservar una figura con el dueño
                 </h2>
-                <p className="text-xs sm:text-sm text-[#a8caf0] mt-1 max-w-2xl leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#b5dcff] mt-1 max-w-2xl leading-relaxed">
                   {storeSettings.reservationNote}
                 </p>
               </div>
@@ -332,23 +331,23 @@ export function HomeOverview({
                   setReserveSent(false);
                   setReserveError('');
                 }}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#4fb7ff] bg-[#081d48] hover:bg-[#123780] text-[#e8f4ff] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer min-h-[42px]"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#d90b74] hover:bg-[#f01c88] text-white text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer min-h-[42px] shadow-sm shadow-[#d90b74]/35"
               >
-                <MessageCircle className="w-4 h-4 text-[#6cc4ff]" />
+                <MessageCircle className="w-4 h-4 text-white" />
                 <span>{reserveOpen ? 'Ocultar formulario' : 'Reservar figura'}</span>
               </button>
             </div>
           </div>
 
           {!ownerWaUrl && !reserveOpen && (
-            <p className="text-xs text-[#98c0eb] border-t border-[#1e4694] pt-3">
+            <p className="text-xs text-[#a1d0f8] border-t border-[#1d4da6] pt-3">
               El número de WhatsApp directo del dueño se publicará muy pronto. Mientras tanto, toca{' '}
-              <strong className="text-[#e8f4ff]">Reservar figura</strong> para enviar el aviso al dueño y al equipo.
+              <strong className="text-[#eef7ff]">Reservar figura</strong> para enviar el aviso al dueño y al equipo.
             </p>
           )}
 
           {reserveOpen && (
-            <div className="border-t border-[#1e4694] pt-5 space-y-4">
+            <div className="border-t border-[#1d4da6] pt-5 space-y-4">
               {reserveSent ? (
                 <div className="px-4 py-3 rounded-lg bg-[#0b3a36] border border-[#1f7a68] text-xs sm:text-sm text-[#7ef0a6] flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
@@ -361,13 +360,13 @@ export function HomeOverview({
                 <form onSubmit={(e) => void handleReserveSubmit(e)} className="space-y-3.5">
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                     <div className="md:col-span-6">
-                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                      <label className="block text-xs font-medium text-[#d4efff] mb-1">
                         Figura a reservar *
                       </label>
                       <select
                         value={selectedProduct?.id ?? ''}
                         onChange={(e) => setSelectedId(e.target.value)}
-                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-xs sm:text-sm text-[#e8f4ff]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-xs sm:text-sm text-[#eef7ff]"
                       >
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -377,7 +376,7 @@ export function HomeOverview({
                       </select>
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                      <label className="block text-xs font-medium text-[#d4efff] mb-1">
                         Cantidad
                       </label>
                       <input
@@ -393,14 +392,14 @@ export function HomeOverview({
                             ),
                           )
                         }
-                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm tabular-nums text-[#e8f4ff]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm tabular-nums text-[#eef7ff]"
                       />
                     </div>
                     <div className="md:col-span-4">
-                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                      <label className="block text-xs font-medium text-[#d4efff] mb-1">
                         Total estimado
                       </label>
-                      <div className="h-10 px-3 rounded-lg border border-[#1e4694] bg-[#081d48] flex items-center text-sm font-bold text-[#6cc4ff] tabular-nums">
+                      <div className="h-10 px-3 rounded-lg border border-[#1d4da6] bg-[#08204f] flex items-center text-sm font-bold text-[#5cd1ff] tabular-nums">
                         {formatMxn(totalUsd)}
                       </div>
                     </div>
@@ -408,7 +407,7 @@ export function HomeOverview({
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                      <label className="block text-xs font-medium text-[#d4efff] mb-1">
                         Tu nombre *
                       </label>
                       <input
@@ -418,11 +417,11 @@ export function HomeOverview({
                         value={reserveName}
                         onChange={(e) => setReserveName(e.target.value)}
                         placeholder="Nombre completo"
-                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#72a6db]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                      <label className="block text-xs font-medium text-[#d4efff] mb-1">
                         Tu celular / WhatsApp *
                       </label>
                       <input
@@ -432,11 +431,11 @@ export function HomeOverview({
                         value={reservePhone}
                         onChange={(e) => setReservePhone(e.target.value)}
                         placeholder="099 123 4567"
-                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#72a6db]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#cbe3fc] mb-1">
+                      <label className="block text-xs font-medium text-[#d4efff] mb-1">
                         Ciudad o nota opcional
                       </label>
                       <input
@@ -445,13 +444,13 @@ export function HomeOverview({
                         value={reserveNote}
                         onChange={(e) => setReserveNote(e.target.value)}
                         placeholder="Ej. Quito, retiro o envío"
-                        className="w-full h-10 px-3 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f96c4]"
+                        className="w-full h-10 px-3 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#72a6db]"
                       />
                     </div>
                   </div>
 
                   {reserveError && (
-                    <p role="alert" className="text-xs text-[#ffb3c6]">
+                    <p role="alert" className="text-xs text-[#ffa3a3]">
                       {reserveError}
                     </p>
                   )}
@@ -460,27 +459,27 @@ export function HomeOverview({
                     <button
                       type="submit"
                       disabled={reserving || !selectedProduct}
-                      className="inline-flex items-center justify-center gap-2 px-5 h-10 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-2 px-5 h-10 rounded-lg bg-[#d90b74] hover:bg-[#f01c88] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
                     >
                       {reserving && <Loader2 className="w-4 h-4 animate-spin" />}
                       <span>{reserving ? 'Enviando reserva...' : 'Enviar aviso de reserva'}</span>
                     </button>
                     {!ownerWaUrl && (
-                      <span className="text-[11px] text-[#8eb8e8]">
+                      <span className="text-[11px] text-[#96c9f7]">
                         WhatsApp del dueño por confirmar · Tu aviso llega en tiempo real al equipo.
                       </span>
                     )}
                   </div>
                 </form>
               ) : (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#081d48] border border-[#224e9e] rounded-lg p-4">
-                  <p className="text-xs text-[#cbe3fc]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#08204f] border border-[#2157b3] rounded-lg p-4">
+                  <p className="text-xs text-[#d4efff]">
                     Inicia sesión con Google para enviar tu aviso de reserva directamente al dueño y al equipo.
                   </p>
                   <button
                     type="button"
                     onClick={() => void onSignIn()}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] text-[#041533] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>Continuar con Google</span>

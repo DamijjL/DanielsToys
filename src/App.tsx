@@ -11,6 +11,7 @@ import { AdminView, type AdminSection } from './components/AdminView';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogSection } from './components/CatalogSection';
 import { CustomRequestView } from './components/CustomRequestView';
+import { FloatingContactWidget } from './components/FloatingContactWidget';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { HomeOverview } from './components/HomeOverview';
@@ -19,7 +20,16 @@ import { OrdersView } from './components/OrdersView';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { ShippingSection } from './components/ShippingSection';
 import { DEFAULT_CATALOG, PROTECTOR_SURCHARGE_MXN } from './data/catalog';
-import { auth, googleProvider } from './lib/firebase';
+import { installGlobalErrorListeners, recordAppIssue } from './lib/diagnostics';
+import {
+  auth,
+  createUserWithEmailAndPassword,
+  googleProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from './lib/firebase';
 import {
   approveCustomRequestUser,
   cancelCustomRequestUser,
@@ -37,13 +47,17 @@ import {
   fetchUserOrders,
   fetchUserPrivateInfo,
   fetchUserWishlist,
+  logSecurityEvent,
   removeCartItemRemote,
   saveUserPrivateInfo,
   subscribeAdminNotifications,
+  syncAccountRegistry,
   toggleWishlistRemote,
   upsertCartItemRemote,
+  type AccountRegistryExtra,
   type CreateCustomRequestInput,
 } from './lib/firestoreService';
+import type { EmailSignupPayload } from './components/AccountView';
 import { DEFAULT_STORE_SETTINGS } from './lib/whatsapp';
 import {
   BLUEPRINT_LIMITS,
@@ -63,6 +77,7 @@ import {
 
 const LOCAL_CART_KEY = 'daniels_toys_cart_v1';
 const LOCAL_WISHLIST_KEY = 'daniels_toys_wishlist_v1';
+const PENDING_SIGNUP_META_KEY = 'daniels_toys_pending_signup_meta_v1';
 
 function readLocalJson<T>(key: string, fallback: T): T {
   try {
@@ -165,6 +180,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    installGlobalErrorListeners();
     void loadCatalog();
     void fetchPublicStoreSettings().then(setStoreSettings);
   }, [loadCatalog]);
@@ -277,8 +293,33 @@ export default function App() {
         return;
       }
 
+      if (!nextUser.emailVerified) {
+        setIsAdmin(false);
+        setAuthResolved(true);
+        setSavedAddress(null);
+        setOrders([]);
+        setCustomRequests([]);
+        if (readTabFromHash() === 'admin') {
+          setActiveTab('tienda');
+          window.history.replaceState(null, '', '#inicio');
+        }
+        return;
+      }
+
       try {
         await ensureUserDocuments(nextUser);
+        const pendingMeta = readLocalJson<AccountRegistryExtra | null>(
+          PENDING_SIGNUP_META_KEY,
+          null,
+        );
+        await syncAccountRegistry(nextUser, pendingMeta || undefined);
+        if (pendingMeta) {
+          try {
+            window.localStorage.removeItem(PENDING_SIGNUP_META_KEY);
+          } catch {
+            // ignore
+          }
+        }
         const [
           adminFlag,
           privateInfo,
@@ -353,6 +394,119 @@ export default function App() {
   const handleSignIn = useCallback(async () => {
     await signInWithPopup(auth, googleProvider);
     showToast('Sesión iniciada con Google');
+  }, [showToast]);
+
+  const handleSignInEmail = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        if (cred.user.emailVerified) {
+          showToast('Sesión iniciada correctamente');
+        } else {
+          showToast('Verifica tu correo para activar todas las funciones');
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        recordAppIssue('Autenticación', `Inicio con correo falló: ${msg}`, 'error');
+        throw err;
+      }
+    },
+    [showToast],
+  );
+
+  const handleRegisterEmail = useCallback(
+    async (payload: EmailSignupPayload) => {
+      // Save ONLY non-secret contact metadata temporarily until the email link is clicked
+      try {
+        const meta: AccountRegistryExtra = {
+          displayName: payload.displayName,
+          phone: payload.phone,
+          city: payload.city,
+          state: payload.state,
+        };
+        window.localStorage.setItem(PENDING_SIGNUP_META_KEY, JSON.stringify(meta));
+      } catch {
+        // ignore storage quota errors
+      }
+      try {
+        const cred = await createUserWithEmailAndPassword(
+          auth,
+          payload.email,
+          payload.password,
+        );
+        await updateProfile(cred.user, { displayName: payload.displayName });
+        await sendEmailVerification(cred.user);
+        setUser(cred.user);
+        showToast('Cuenta creada. Te enviamos un correo de verificación');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        recordAppIssue('Autenticación', `Registro con correo falló: ${msg}`, 'error');
+        throw err;
+      }
+    },
+    [showToast],
+  );
+
+  const handleResetPassword = useCallback(
+    async (email: string) => {
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast('Enlace de recuperación enviado si el correo existe');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        recordAppIssue('Autenticación', `Recuperación de contraseña falló: ${msg}`, 'error');
+        throw err;
+      }
+    },
+    [showToast],
+  );
+
+  const handleResendVerification = useCallback(async () => {
+    if (!auth.currentUser) return;
+    await sendEmailVerification(auth.currentUser);
+    showToast('Correo de verificación reenviado');
+  }, [showToast]);
+
+  const handleRefreshVerification = useCallback(async (): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    await current.getIdToken(true);
+    const refreshed = auth.currentUser;
+    if (refreshed?.emailVerified) {
+      setUser(refreshed);
+      await ensureUserDocuments(refreshed);
+      const pendingMeta = readLocalJson<AccountRegistryExtra | null>(
+        PENDING_SIGNUP_META_KEY,
+        null,
+      );
+      await syncAccountRegistry(refreshed, pendingMeta || undefined);
+      if (pendingMeta) {
+        try {
+          window.localStorage.removeItem(PENDING_SIGNUP_META_KEY);
+        } catch {
+          // ignore
+        }
+      }
+      const [adminFlag, privateInfo, remoteCart, remoteWishlist, remoteOrders, remoteRequests] =
+        await Promise.all([
+          checkIsAdmin(refreshed),
+          fetchUserPrivateInfo(refreshed.uid),
+          fetchUserCart(refreshed.uid),
+          fetchUserWishlist(refreshed.uid),
+          fetchUserOrders(refreshed.uid),
+          fetchUserCustomRequests(refreshed.uid),
+        ]);
+      setIsAdmin(adminFlag);
+      setSavedAddress(privateInfo);
+      setCart(remoteCart);
+      setWishlist(remoteWishlist);
+      setOrders(remoteOrders);
+      setCustomRequests(remoteRequests);
+      showToast('Correo verificado. ¡Cuenta activa!');
+      return true;
+    }
+    return false;
   }, [showToast]);
 
   const handleSignOut = useCallback(async () => {
@@ -550,6 +704,18 @@ export default function App() {
       if (!user) return;
       const saved = await saveUserPrivateInfo(user.uid, addr);
       setSavedAddress(saved);
+      void syncAccountRegistry(user, {
+        displayName: saved.recipientName,
+        phone: saved.phone,
+        city: saved.city,
+        state: saved.state,
+      });
+      void logSecurityEvent(user, {
+        eventType: 'address_locked',
+        severity: 'info',
+        targetUid: user.uid,
+        detail: 'Dirección y datos personales guardados y bloqueados por el usuario.',
+      });
     },
     [user],
   );
@@ -656,12 +822,24 @@ export default function App() {
     navigate('admin');
   }, [navigate]);
 
+  const handleOpenAdminConsole = useCallback(() => {
+    setAdminInitialSection('console');
+    setAdminSectionKey((k) => k + 1);
+    navigate('admin');
+  }, [navigate]);
+
+  const handleOpenAdminContacts = useCallback(() => {
+    setAdminInitialSection('contacts');
+    setAdminSectionKey((k) => k + 1);
+    navigate('admin');
+  }, [navigate]);
+
   const unreadAdminAlerts = adminNotifications.filter((n) => !n.read).length;
   const cartCount = cart.reduce((sum, it) => sum + it.quantity, 0);
   const cartSubtotal = cart.reduce((sum, it) => sum + it.unitPriceMxn * it.quantity, 0);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#071c47] text-[#e8f4ff]">
+    <div className="min-h-dvh flex flex-col bg-[#061c45] text-[#eef7ff]">
       <Navbar
         activeTab={activeTab}
         onNavigate={(tab) => navigate(tab)}
@@ -670,7 +848,6 @@ export default function App() {
         isAdmin={isAdmin}
         unreadAdminAlerts={unreadAdminAlerts}
         onOpenAdminAlerts={handleOpenAdminAlerts}
-        demoMode={storeSettings.demoMode}
       />
 
       <main className="flex-1">
@@ -767,9 +944,15 @@ export default function App() {
             ordersCount={orders.length}
             wishlistCount={wishlist.length}
             onSignIn={handleSignIn}
+            onSignInEmail={handleSignInEmail}
+            onRegisterEmail={handleRegisterEmail}
+            onResetPassword={handleResetPassword}
+            onResendVerification={handleResendVerification}
+            onRefreshVerification={handleRefreshVerification}
             onSignOut={handleSignOut}
             onSaveAddress={handleSaveAddress}
             onOpenAdmin={() => navigate('admin')}
+            onOpenConsole={handleOpenAdminConsole}
             onOpenOrders={() => navigate('pedidos')}
             onOpenCatalog={() => navigate('catalogo', true)}
           />
@@ -826,13 +1009,20 @@ export default function App() {
         storeSettings={storeSettings}
       />
 
+      <FloatingContactWidget
+        storeSettings={storeSettings}
+        isAdmin={isAdmin}
+        onOpenAdminContacts={handleOpenAdminContacts}
+        hidden={cartOpen || Boolean(selectedProduct)}
+      />
+
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-[#103682] border border-[#4b8be8] text-[#e8f4ff] text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 max-w-[92vw]"
+          className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-[#0c2d6e] border border-[#ff45a2] text-[#eef7ff] text-xs sm:text-sm font-medium shadow-xl flex items-center gap-2 max-w-[92vw]"
         >
-          <Check className="w-4 h-4 text-[#6cc4ff] shrink-0" />
+          <Check className="w-4 h-4 text-[#ff5cae] shrink-0" />
           <span className="truncate">{toast}</span>
         </div>
       )}

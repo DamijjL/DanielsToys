@@ -23,15 +23,23 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
-import { DEFAULT_STORE_SETTINGS, normalizeEcuadorWhatsAppDigits } from './whatsapp';
+import {
+  DEFAULT_STORE_SETTINGS,
+  normalizeEcuadorWhatsAppDigits,
+  normalizeSocialUrl,
+} from './whatsapp';
 import { DEFAULT_CATALOG } from '../data/catalog';
 import {
   BLUEPRINT_LIMITS,
+  type AccountAuthProvider,
+  type AccountRegistryRecord,
+  type AccountStatus,
   type AdminNotification,
   type AdminNotificationType,
   type AdminRecord,
   type CartItem,
   type ConditionTag,
+  type ConsoleVaultRecord,
   type CustomerRecord,
   type CustomRequest,
   type CustomRequestStatus,
@@ -43,6 +51,9 @@ import {
   type PaymentMethod,
   type Product,
   type ProductVariant,
+  type SecurityEventType,
+  type SecurityLog,
+  type SecuritySeverity,
   type ShippingAddress,
   type ShippingMethod,
   type ShippingZone,
@@ -1561,10 +1572,15 @@ export async function fetchPublicStoreSettings(): Promise<StoreSettings> {
     const snap = await getDoc(doc(db, 'storeSettings', 'public'));
     if (!snap.exists()) return DEFAULT_STORE_SETTINGS;
     const data = snap.data() as Record<string, unknown>;
+    const safeStr = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const safeHttps = (v: unknown) => {
+      const s = safeStr(v);
+      return s.startsWith('https://') ? s.slice(0, BLUEPRINT_LIMITS.socialUrlMax) : '';
+    };
     return {
       ownerName:
-        typeof data.ownerName === 'string' && data.ownerName.trim().length >= 2
-          ? data.ownerName.trim()
+        safeStr(data.ownerName).length >= 2
+          ? safeStr(data.ownerName)
           : DEFAULT_STORE_SETTINGS.ownerName,
       whatsappPhone:
         typeof data.whatsappPhone === 'string'
@@ -1575,10 +1591,17 @@ export async function fetchPublicStoreSettings(): Promise<StoreSettings> {
           ? data.contactEmail.trim()
           : DEFAULT_STORE_SETTINGS.contactEmail,
       reservationNote:
-        typeof data.reservationNote === 'string' && data.reservationNote.trim()
-          ? data.reservationNote.trim()
-          : DEFAULT_STORE_SETTINGS.reservationNote,
+        safeStr(data.reservationNote) || DEFAULT_STORE_SETTINGS.reservationNote,
       demoMode: typeof data.demoMode === 'boolean' ? data.demoMode : true,
+      secondaryPhone: safeStr(data.secondaryPhone).slice(0, BLUEPRINT_LIMITS.secondaryPhoneMax),
+      instagramUrl: safeHttps(data.instagramUrl),
+      tiktokUrl: safeHttps(data.tiktokUrl),
+      facebookUrl: safeHttps(data.facebookUrl),
+      youtubeUrl: safeHttps(data.youtubeUrl),
+      xUrl: safeHttps(data.xUrl),
+      telegramUrl: safeHttps(data.telegramUrl),
+      locationText: safeStr(data.locationText).slice(0, BLUEPRINT_LIMITS.locationTextMax),
+      scheduleText: safeStr(data.scheduleText).slice(0, BLUEPRINT_LIMITS.scheduleTextMax),
       updatedAtMs: tsToMs(data.updatedAt),
     };
   } catch {
@@ -1605,6 +1628,19 @@ export async function saveStoreSettingsAdmin(
     input.reservationNote || DEFAULT_STORE_SETTINGS.reservationNote,
     BLUEPRINT_LIMITS.reservationNoteMax,
   );
+  const secondaryPhone = clampStr(input.secondaryPhone, BLUEPRINT_LIMITS.secondaryPhoneMax);
+  if (secondaryPhone && !/^[0-9+\-\s()]{0,25}$/.test(secondaryPhone)) {
+    throw new Error('El teléfono secundario solo puede contener números, +, -, paréntesis y espacios.');
+  }
+  const instagramUrl = normalizeSocialUrl('instagram', input.instagramUrl);
+  const tiktokUrl = normalizeSocialUrl('tiktok', input.tiktokUrl);
+  const facebookUrl = normalizeSocialUrl('facebook', input.facebookUrl);
+  const youtubeUrl = normalizeSocialUrl('youtube', input.youtubeUrl);
+  const xUrl = normalizeSocialUrl('x', input.xUrl);
+  const telegramUrl = normalizeSocialUrl('telegram', input.telegramUrl);
+  const locationText = clampStr(input.locationText, BLUEPRINT_LIMITS.locationTextMax);
+  const scheduleText = clampStr(input.scheduleText, BLUEPRINT_LIMITS.scheduleTextMax);
+
   const path = 'storeSettings/public';
   try {
     await setDoc(doc(db, 'storeSettings', 'public'), {
@@ -1613,6 +1649,15 @@ export async function saveStoreSettingsAdmin(
       contactEmail,
       reservationNote,
       demoMode: Boolean(input.demoMode),
+      secondaryPhone,
+      instagramUrl,
+      tiktokUrl,
+      facebookUrl,
+      youtubeUrl,
+      xUrl,
+      telegramUrl,
+      locationText,
+      scheduleText,
       updatedAt: serverTimestamp(),
     });
     return {
@@ -1621,6 +1666,15 @@ export async function saveStoreSettingsAdmin(
       contactEmail,
       reservationNote,
       demoMode: Boolean(input.demoMode),
+      secondaryPhone,
+      instagramUrl,
+      tiktokUrl,
+      facebookUrl,
+      youtubeUrl,
+      xUrl,
+      telegramUrl,
+      locationText,
+      scheduleText,
       updatedAtMs: Date.now(),
     };
   } catch (error) {
@@ -1782,5 +1836,295 @@ export async function deleteAdminNotification(notifId: string): Promise<void> {
     await deleteDoc(doc(db, 'adminNotifications', notifId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Security Console — /accountRegistry/{uid} & Immutable /securityLogs/{logId}
+// ---------------------------------------------------------------------------
+function resolveAuthProvider(user: User): AccountAuthProvider {
+  const hasPassword = user.providerData?.some((p) => p.providerId === 'password');
+  return hasPassword ? 'password' : 'google.com';
+}
+
+export interface LogSecurityEventInput {
+  eventType: SecurityEventType;
+  severity?: SecuritySeverity;
+  targetUid?: string;
+  detail: string;
+}
+
+export async function logSecurityEvent(
+  user: User | null,
+  input: LogSecurityEventInput,
+): Promise<void> {
+  if (!user || !user.emailVerified || !user.email) return;
+  const logId = generateSafeId('sec');
+  const safeDetail = clampStr(input.detail, BLUEPRINT_LIMITS.securityDetailMax);
+  const safeTarget = clampStr(input.targetUid || user.uid, 128);
+  try {
+    await setDoc(doc(db, 'securityLogs', logId), {
+      userId: user.uid,
+      actorEmail: clampStr(user.email, 200),
+      eventType: input.eventType,
+      severity: input.severity ?? 'info',
+      targetUid: safeTarget,
+      detail: safeDetail.length >= 2 ? safeDetail : 'Evento registrado',
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking audit log write
+  }
+}
+
+export interface AccountRegistryExtra {
+  displayName?: string;
+  phone?: string;
+  city?: string;
+  state?: string;
+}
+
+export async function syncAccountRegistry(
+  user: User,
+  extra?: AccountRegistryExtra,
+): Promise<void> {
+  if (!user.emailVerified || !user.email) return;
+  const uid = user.uid;
+  const ref = doc(db, 'accountRegistry', uid);
+  const provider = resolveAuthProvider(user);
+
+  const safeName = clampStr(
+    extra?.displayName || user.displayName || user.email.split('@')[0] || 'Coleccionista',
+    BLUEPRINT_LIMITS.displayNameMax,
+  ) || 'Coleccionista';
+  const safePhone = clampStr(extra?.phone || '', BLUEPRINT_LIMITS.phoneMax);
+  const safeCity = clampStr(extra?.city || '', BLUEPRINT_LIMITS.cityMax);
+  const safeState = clampStr(extra?.state || '', BLUEPRINT_LIMITS.stateMax);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        userId: uid,
+        email: clampStr(user.email, 200),
+        displayName: safeName,
+        authProvider: provider,
+        emailVerified: true,
+        phone: safePhone,
+        city: safeCity,
+        state: safeState,
+        accountStatus: 'active',
+        loginCount: 1,
+        lastLoginAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      await logSecurityEvent(user, {
+        eventType: 'signup_verified',
+        severity: 'info',
+        targetUid: uid,
+        detail: `Nueva cuenta verificada (${provider === 'password' ? 'Correo y contraseña' : 'Google'}).`,
+      });
+
+      await emitAdminNotificationNonBlocking(user, {
+        type: 'account_created',
+        customerName: safeName,
+        customerPhone: safePhone,
+        referenceCode: `ACC-${uid.slice(0, 6).toUpperCase()}`,
+        title: `Nueva cuenta registrada: ${safeName}`,
+        message: `${safeName} creó y verificó su cuenta con ${provider === 'password' ? 'correo y contraseña' : 'Google'}.${safeCity ? ` Ciudad: ${safeCity}${safeState ? `, ${safeState}` : ''}.` : ''}`,
+        productName: provider === 'password' ? 'Correo + contraseña' : 'Google',
+        amountUsd: 0,
+      });
+      return;
+    }
+
+    const existing = snap.data();
+    const prevCount = Math.max(1, Math.floor(Number(existing.loginCount) || 1));
+    await updateDoc(ref, {
+      displayName: safeName || String(existing.displayName ?? 'Coleccionista'),
+      emailVerified: true,
+      phone: safePhone || String(existing.phone ?? ''),
+      city: safeCity || String(existing.city ?? ''),
+      state: safeState || String(existing.state ?? ''),
+      loginCount: prevCount + 1,
+      lastLoginAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await logSecurityEvent(user, {
+      eventType: 'login_success',
+      severity: 'info',
+      targetUid: uid,
+      detail: `Inicio de sesión verificado (${provider === 'password' ? 'Correo y contraseña' : 'Google'}).`,
+    });
+  } catch {
+    // Non-blocking sync so user auth UX never breaks on transient network issues
+  }
+}
+
+export async function fetchAccountRegistryAdmin(): Promise<AccountRegistryRecord[]> {
+  const path = 'accountRegistry';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const authProvider: AccountAuthProvider =
+          data.authProvider === 'password' ? 'password' : 'google.com';
+        const accountStatus: AccountStatus =
+          data.accountStatus === 'restricted' ? 'restricted' : 'active';
+        return {
+          userId: String(data.userId ?? d.id),
+          email: String(data.email ?? ''),
+          displayName: String(data.displayName ?? 'Coleccionista'),
+          authProvider,
+          emailVerified: Boolean(data.emailVerified),
+          phone: String(data.phone ?? ''),
+          city: String(data.city ?? ''),
+          state: String(data.state ?? ''),
+          accountStatus,
+          loginCount: Math.max(1, Math.floor(Number(data.loginCount) || 1)),
+          lastLoginAtMs: tsToMs(data.lastLoginAt),
+          createdAtMs: tsToMs(data.createdAt),
+          updatedAtMs: tsToMs(data.updatedAt),
+        };
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateAccountStatusAdmin(
+  targetUid: string,
+  nextStatus: AccountStatus,
+  actorUser: User | null,
+): Promise<void> {
+  const path = `accountRegistry/${targetUid}`;
+  try {
+    await updateDoc(doc(db, 'accountRegistry', targetUid), {
+      accountStatus: nextStatus,
+      updatedAt: serverTimestamp(),
+    });
+    await logSecurityEvent(actorUser, {
+      eventType: 'account_status_changed',
+      severity: nextStatus === 'restricted' ? 'warning' : 'info',
+      targetUid,
+      detail: `Estado de cuenta actualizado a: ${nextStatus === 'restricted' ? 'Restringida' : 'Activa'}.`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchSecurityLogsAdmin(): Promise<SecurityLog[]> {
+  const path = 'securityLogs';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const rawSev = String(data.severity ?? 'info');
+        const severity: SecuritySeverity =
+          rawSev === 'critical' || rawSev === 'warning' ? rawSev : 'info';
+        return {
+          id: d.id,
+          userId: String(data.userId ?? ''),
+          actorEmail: String(data.actorEmail ?? ''),
+          eventType: (data.eventType as SecurityEventType) ?? 'login_success',
+          severity,
+          targetUid: String(data.targetUid ?? ''),
+          detail: String(data.detail ?? ''),
+          createdAtMs: tsToMs(data.createdAt),
+        };
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchConsoleVaultAdmin(): Promise<ConsoleVaultRecord | null> {
+  const path = 'securityConfig/consoleVault';
+  try {
+    const snap = await getDoc(doc(db, 'securityConfig', 'consoleVault'));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Record<string, unknown>;
+    const saltHex = typeof data.saltHex === 'string' ? data.saltHex : '';
+    const hashHex = typeof data.hashHex === 'string' ? data.hashHex : '';
+    const iterations = Number(data.iterations ?? 250000);
+    if (!/^[a-f0-9]{64}$/.test(saltHex) || !/^[a-f0-9]{64}$/.test(hashHex)) {
+      return null;
+    }
+    return {
+      saltHex,
+      hashHex,
+      iterations: Math.min(600000, Math.max(100000, Math.floor(iterations))),
+      createdBy: String(data.createdBy ?? ''),
+      updatedBy: String(data.updatedBy ?? ''),
+      createdAtMs: tsToMs(data.createdAt),
+      updatedAtMs: tsToMs(data.updatedAt),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveConsoleVaultAdmin(
+  actorUser: User,
+  payload: { saltHex: string; hashHex: string; iterations: number },
+  isRotation: boolean,
+): Promise<ConsoleVaultRecord> {
+  if (!actorUser.emailVerified) {
+    throw new Error('Tu correo debe estar verificado para configurar la clave maestra.');
+  }
+  const path = 'securityConfig/consoleVault';
+  const ref = doc(db, 'securityConfig', 'consoleVault');
+  const safeIterations = Math.min(600000, Math.max(100000, Math.floor(payload.iterations)));
+
+  try {
+    if (isRotation) {
+      await updateDoc(ref, {
+        saltHex: payload.saltHex,
+        hashHex: payload.hashHex,
+        iterations: safeIterations,
+        updatedBy: actorUser.uid,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        saltHex: payload.saltHex,
+        hashHex: payload.hashHex,
+        iterations: safeIterations,
+        createdBy: actorUser.uid,
+        updatedBy: actorUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await logSecurityEvent(actorUser, {
+      eventType: isRotation ? 'console_password_rotated' : 'console_password_set',
+      severity: 'warning',
+      targetUid: actorUser.uid,
+      detail: isRotation
+        ? 'Contraseña maestra de la consola rotada con PBKDF2-SHA256.'
+        : 'Contraseña maestra de la consola activada con PBKDF2-SHA256.',
+    });
+
+    const now = Date.now();
+    return {
+      saltHex: payload.saltHex,
+      hashHex: payload.hashHex,
+      iterations: safeIterations,
+      createdBy: actorUser.uid,
+      updatedBy: actorUser.uid,
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, isRotation ? OperationType.UPDATE : OperationType.CREATE, path);
   }
 }

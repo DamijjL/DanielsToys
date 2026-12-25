@@ -15,7 +15,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { PROTECTOR_SURCHARGE_MXN } from '../data/catalog';
 import type { CreateCustomRequestInput } from '../lib/firestoreService';
 import {
   CUSTOM_REQUEST_STATUS_META,
@@ -91,7 +90,6 @@ export function CustomRequestView({
   const [brandLine, setBrandLine] = useState('');
   const [scaleOrSize, setScaleOrSize] = useState('');
   const [editionPreference, setEditionPreference] = useState<EditionPreference>('cualquiera');
-  const [wantProtector, setWantProtector] = useState(false);
   const [maxBudget, setMaxBudget] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [referenceUrl, setReferenceUrl] = useState('');
@@ -160,7 +158,7 @@ export function CustomRequestView({
         brandLine,
         scaleOrSize,
         editionPreference,
-        wantProtector,
+        wantProtector: false,
         maxBudgetUsd: parsedBudget,
         quantity,
         referenceUrl: trimmedUrl,
@@ -177,7 +175,6 @@ export function CustomRequestView({
       setBrandLine('');
       setScaleOrSize('');
       setEditionPreference('cualquiera');
-      setWantProtector(false);
       setMaxBudget('');
       setQuantity(1);
       setReferenceUrl('');
@@ -217,28 +214,28 @@ export function CustomRequestView({
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
       {/* Header Row */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#1f4794]">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#1e4fa8]">
         <div>
-          <p className="text-xs font-semibold text-[#6cc4ff] tracking-wide mb-1.5">
+          <p className="text-xs font-semibold text-[#5cd1ff] tracking-wide mb-1.5">
             Importación directa para todo Ecuador
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#e8f4ff] tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#eef7ff] tracking-tight">
             Figuras bajo pedido
           </h1>
-          <p className="text-sm text-[#a6c8f0] mt-2 max-w-2xl leading-relaxed">
+          <p className="text-sm text-[#b0d9ff] mt-2 max-w-2xl leading-relaxed">
             ¿Buscas una figura específica, preventa o edición difícil de conseguir? Envíanos los datos y te enviamos una cotización sin compromiso en USD.
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex p-1 rounded-lg bg-[#0d2c69] border border-[#224e9e]">
+          <div className="inline-flex p-1 rounded-lg bg-[#0c3070] border border-[#2157b3]">
             <button
               type="button"
               onClick={() => setSubTab('new')}
               className={`px-3.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 subTab === 'new'
-                  ? 'bg-[#1761db] text-[#e8f4ff]'
-                  : 'text-[#a6c8f0] hover:text-[#e8f4ff]'
+                  ? 'bg-[#1558d6] text-[#eef7ff]'
+                  : 'text-[#b0d9ff] hover:text-[#eef7ff]'
               }`}
             >
               Nueva solicitud
@@ -248,8 +245,8 @@ export function CustomRequestView({
               onClick={() => setSubTab('list')}
               className={`px-3.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 subTab === 'list'
-                  ? 'bg-[#1761db] text-[#e8f4ff]'
-                  : 'text-[#a6c8f0] hover:text-[#e8f4ff]'
+                  ? 'bg-[#1558d6] text-[#eef7ff]'
+                  : 'text-[#b0d9ff] hover:text-[#eef7ff]'
               }`}
             >
               Mis solicitudes ({requests.length})
@@ -260,7 +257,7 @@ export function CustomRequestView({
               type="button"
               onClick={onRefresh}
               aria-label="Actualizar solicitudes"
-              className="w-10 h-10 rounded-lg border border-[#2a5ab3] bg-[#0c2861] hover:bg-[#143a85] flex items-center justify-center text-[#e8f4ff] cursor-pointer shrink-0"
+              className="w-10 h-10 rounded-lg border border-[#2864c4] bg-[#0c2d6e] hover:bg-[#144091] flex items-center justify-center text-[#eef7ff] cursor-pointer shrink-0"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -273,13 +270,13 @@ export function CustomRequestView({
           {/* Request Form */}
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="lg:col-span-8 bg-[#0c2861] border border-[#224e9e] rounded-xl p-6 sm:p-8 space-y-6"
+            className="lg:col-span-8 bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-6 sm:p-8 space-y-6"
           >
             <div>
-              <h2 className="font-display text-lg font-bold text-[#e8f4ff]">
+              <h2 className="font-display text-lg font-bold text-[#eef7ff]">
                 1. Datos de la figura
               </h2>
-              <p className="text-xs text-[#98c0eb] mt-0.5">
+              <p className="text-xs text-[#a1d0f8] mt-0.5">
                 Mientras más detalles nos des, más exacta y rápida será la cotización.
               </p>
             </div>
@@ -288,7 +285,7 @@ export function CustomRequestView({
               <div>
                 <label
                   htmlFor="req-character"
-                  className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                  className="block text-xs font-medium text-[#d4efff] mb-1.5"
                 >
                   Personaje o nombre de figura *
                 </label>
@@ -301,14 +298,14 @@ export function CustomRequestView({
                   value={characterName}
                   onChange={(e) => setCharacterName(e.target.value)}
                   placeholder="Ej. Satoru Gojo Hollow Purple"
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="req-series"
-                  className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                  className="block text-xs font-medium text-[#d4efff] mb-1.5"
                 >
                   Anime, manga o juego *
                 </label>
@@ -321,7 +318,7 @@ export function CustomRequestView({
                   value={animeSeries}
                   onChange={(e) => setAnimeSeries(e.target.value)}
                   placeholder="Ej. Jujutsu Kaisen / One Piece"
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                 />
               </div>
             </div>
@@ -330,7 +327,7 @@ export function CustomRequestView({
               <div>
                 <label
                   htmlFor="req-brand"
-                  className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                  className="block text-xs font-medium text-[#d4efff] mb-1.5"
                 >
                   Marca o línea (opcional)
                 </label>
@@ -341,7 +338,7 @@ export function CustomRequestView({
                   value={brandLine}
                   onChange={(e) => setBrandLine(e.target.value)}
                   placeholder="Ej. S.H.Figuarts, Banpresto, Nendoroid"
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {POPULAR_BRANDS.map((brand) => (
@@ -351,8 +348,8 @@ export function CustomRequestView({
                       onClick={() => setBrandLine(brand)}
                       className={`px-2 py-1 rounded text-[11px] border transition-colors cursor-pointer ${
                         brandLine === brand
-                          ? 'bg-[#1761db] border-[#6cc4ff] text-[#e8f4ff]'
-                          : 'bg-[#082054] border-[#254f9e] text-[#9ec2ec] hover:text-[#e8f4ff] hover:border-[#4b85db]'
+                          ? 'bg-[#1558d6] border-[#5cd1ff] text-[#eef7ff]'
+                          : 'bg-[#082152] border-[#2359b3] text-[#a6d2fa] hover:text-[#eef7ff] hover:border-[#3f93f0]'
                       }`}
                     >
                       {brand}
@@ -365,7 +362,7 @@ export function CustomRequestView({
                 <div>
                   <label
                     htmlFor="req-scale"
-                    className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                    className="block text-xs font-medium text-[#d4efff] mb-1.5"
                   >
                     Escala o altura aprox. (opcional)
                   </label>
@@ -376,7 +373,7 @@ export function CustomRequestView({
                     value={scaleOrSize}
                     onChange={(e) => setScaleOrSize(e.target.value)}
                     placeholder="Ej. Escala 1/7 · 22 cm"
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                   />
                 </div>
 
@@ -384,7 +381,7 @@ export function CustomRequestView({
                   <div>
                     <label
                       htmlFor="req-budget"
-                      className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                      className="block text-xs font-medium text-[#d4efff] mb-1.5"
                     >
                       Presupuesto USD
                     </label>
@@ -397,13 +394,13 @@ export function CustomRequestView({
                       value={maxBudget}
                       onChange={(e) => setMaxBudget(e.target.value)}
                       placeholder="Opcional"
-                      className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm tabular-nums text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                      className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm tabular-nums text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="req-qty"
-                      className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                      className="block text-xs font-medium text-[#d4efff] mb-1.5"
                     >
                       Cantidad *
                     </label>
@@ -422,7 +419,7 @@ export function CustomRequestView({
                           ),
                         )
                       }
-                      className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm tabular-nums text-[#e8f4ff] focus:outline-none focus:border-[#6cc4ff]"
+                      className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm tabular-nums text-[#eef7ff] focus:outline-none focus:border-[#5cd1ff]"
                     />
                   </div>
                 </div>
@@ -431,7 +428,7 @@ export function CustomRequestView({
 
             {/* Edition Preference */}
             <div>
-              <span className="block text-xs font-medium text-[#cbe3fc] mb-2">
+              <span className="block text-xs font-medium text-[#d4efff] mb-2">
                 Preferencia de edición
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -446,12 +443,12 @@ export function CustomRequestView({
                       aria-pressed={active}
                       className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#123780] border-[#6cc4ff] text-[#e8f4ff]'
-                          : 'bg-[#082054] border-[#254f9e] text-[#bdd8f8] hover:border-[#4b85db]'
+                          ? 'bg-[#123c8a] border-[#5cd1ff] text-[#eef7ff]'
+                          : 'bg-[#082152] border-[#2359b3] text-[#c7e7ff] hover:border-[#3f93f0]'
                       }`}
                     >
                       <span className="block text-xs font-semibold">{meta.label}</span>
-                      <span className="block text-[11px] text-[#98c0eb] mt-1 leading-snug">
+                      <span className="block text-[11px] text-[#a1d0f8] mt-1 leading-snug">
                         {meta.detail}
                       </span>
                     </button>
@@ -465,7 +462,7 @@ export function CustomRequestView({
               <div>
                 <label
                   htmlFor="req-url"
-                  className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                  className="block text-xs font-medium text-[#d4efff] mb-1.5"
                 >
                   Enlace de referencia (opcional)
                 </label>
@@ -476,14 +473,14 @@ export function CustomRequestView({
                   value={referenceUrl}
                   onChange={(e) => setReferenceUrl(e.target.value)}
                   placeholder="https://myfigurecollection.net/... o enlace de imagen"
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="req-notes"
-                  className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                  className="block text-xs font-medium text-[#d4efff] mb-1.5"
                 >
                   Detalles adicionales (opcional)
                 </label>
@@ -494,31 +491,18 @@ export function CustomRequestView({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Pose específica, año de lanzamiento, si necesitas caja en estado mint o fecha límite para regalo."
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff] resize-y"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff] resize-y"
                 />
               </div>
-
-              <label className="flex items-start gap-3 p-3.5 rounded-lg bg-[#082054] border border-[#254f9e] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={wantProtector}
-                  onChange={(e) => setWantProtector(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 accent-[#4fb7ff] cursor-pointer"
-                />
-                <span className="text-xs text-[#cbe3fc] leading-relaxed">
-                  <strong className="text-[#e8f4ff]">Incluir protector acrílico a medida</strong>{' '}
-                  (aprox. +{formatMxn(PROTECTOR_SURCHARGE_MXN)} según tamaño de caja).
-                </span>
-              </label>
             </div>
 
             {/* Contact Info (Ecuador) */}
-            <div className="pt-5 border-t border-[#1f4794] space-y-4">
+            <div className="pt-5 border-t border-[#1e4fa8] space-y-4">
               <div>
-                <h2 className="font-display text-lg font-bold text-[#e8f4ff]">
+                <h2 className="font-display text-lg font-bold text-[#eef7ff]">
                   2. Tus datos de contacto en Ecuador
                 </h2>
-                <p className="text-xs text-[#98c0eb] mt-0.5">
+                <p className="text-xs text-[#a1d0f8] mt-0.5">
                   Usaremos estos datos únicamente para enviarte la cotización y calcular el envío a tu ciudad.
                 </p>
               </div>
@@ -527,7 +511,7 @@ export function CustomRequestView({
                 <div>
                   <label
                     htmlFor="req-contact"
-                    className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                    className="block text-xs font-medium text-[#d4efff] mb-1.5"
                   >
                     Nombre completo *
                   </label>
@@ -540,13 +524,13 @@ export function CustomRequestView({
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Tu nombre y apellido"
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="req-phone"
-                    className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                    className="block text-xs font-medium text-[#d4efff] mb-1.5"
                   >
                     Teléfono / WhatsApp *
                   </label>
@@ -559,13 +543,13 @@ export function CustomRequestView({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="099 123 4567"
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="req-city"
-                    className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                    className="block text-xs font-medium text-[#d4efff] mb-1.5"
                   >
                     Ciudad *
                   </label>
@@ -578,13 +562,13 @@ export function CustomRequestView({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="Quito, Guayaquil, Cuenca..."
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="req-province"
-                    className="block text-xs font-medium text-[#cbe3fc] mb-1.5"
+                    className="block text-xs font-medium text-[#d4efff] mb-1.5"
                   >
                     Provincia *
                   </label>
@@ -597,7 +581,7 @@ export function CustomRequestView({
                     value={province}
                     onChange={(e) => setProvince(e.target.value)}
                     placeholder="Pichincha, Guayas, Azuay..."
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#2956a8] bg-[#071c47] text-sm text-[#e8f4ff] placeholder:text-[#6f98c9] focus:outline-none focus:border-[#6cc4ff]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#74a9de] focus:outline-none focus:border-[#5cd1ff]"
                   />
                 </div>
               </div>
@@ -606,7 +590,7 @@ export function CustomRequestView({
             {errorMsg && (
               <div
                 role="alert"
-                className="px-4 py-3 rounded-lg bg-[#3b1526] border border-[#963653] text-xs text-[#ffb3c6]"
+                className="px-4 py-3 rounded-lg bg-[#3b171c] border border-[#a63a3a] text-xs text-[#ffa3a3]"
               >
                 {errorMsg}
               </div>
@@ -615,13 +599,13 @@ export function CustomRequestView({
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {user ? (
                 <>
-                  <p className="text-xs text-[#98c0eb]">
+                  <p className="text-xs text-[#a1d0f8]">
                     Cotizar es gratis y sin compromiso.
                   </p>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] disabled:opacity-60 text-[#041438] text-sm font-bold transition-colors cursor-pointer min-h-[48px]"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] disabled:opacity-60 text-[#041533] text-sm font-bold transition-colors cursor-pointer min-h-[48px]"
                   >
                     {submitting ? (
                       <>
@@ -637,14 +621,14 @@ export function CustomRequestView({
                   </button>
                 </>
               ) : (
-                <div className="w-full p-4 rounded-lg bg-[#082054] border border-[#2956a8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-xs text-[#cbe3fc] leading-relaxed">
+                <div className="w-full p-4 rounded-lg bg-[#082152] border border-[#2660bd] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-[#d4efff] leading-relaxed">
                     Conecta tu cuenta de Google para guardar tu solicitud en Firebase y recibir tu cotización aquí mismo. No perderás lo que escribiste.
                   </p>
                   <button
                     type="button"
                     onClick={() => void onSignIn()}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] text-[#041533] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <LogIn className="w-4 h-4" />
                     <span>Continuar con Google</span>
@@ -656,67 +640,67 @@ export function CustomRequestView({
 
           {/* How it works sidebar */}
           <aside className="lg:col-span-4 space-y-5">
-            <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-6 space-y-5">
-              <h2 className="font-display text-base font-bold text-[#e8f4ff]">
+            <div className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-6 space-y-5">
+              <h2 className="font-display text-base font-bold text-[#eef7ff]">
                 ¿Cómo funciona bajo pedido?
               </h2>
-              <ol className="space-y-4 text-xs text-[#a8caf0] leading-relaxed">
+              <ol className="space-y-4 text-xs text-[#b5dcff] leading-relaxed">
                 <li className="flex gap-3">
-                  <span className="font-mono text-xs font-bold text-[#6cc4ff] shrink-0 mt-0.5">
+                  <span className="font-mono text-xs font-bold text-[#5cd1ff] shrink-0 mt-0.5">
                     01
                   </span>
                   <div>
-                    <strong className="block text-[#e8f4ff] mb-0.5">Envías tu solicitud</strong>
+                    <strong className="block text-[#eef7ff] mb-0.5">Envías tu solicitud</strong>
                     Indicas personaje, anime y, si tienes, marca o enlace de referencia.
                   </div>
                 </li>
                 <li className="flex gap-3">
-                  <span className="font-mono text-xs font-bold text-[#6cc4ff] shrink-0 mt-0.5">
+                  <span className="font-mono text-xs font-bold text-[#5cd1ff] shrink-0 mt-0.5">
                     02
                   </span>
                   <div>
-                    <strong className="block text-[#e8f4ff] mb-0.5">Cotizamos en 24–48 h</strong>
+                    <strong className="block text-[#eef7ff] mb-0.5">Cotizamos en 24–48 h</strong>
                     Verificamos stock en Japón/EE.UU. y te damos el precio final en USD más el tiempo estimado.
                   </div>
                 </li>
                 <li className="flex gap-3">
-                  <span className="font-mono text-xs font-bold text-[#6cc4ff] shrink-0 mt-0.5">
+                  <span className="font-mono text-xs font-bold text-[#5cd1ff] shrink-0 mt-0.5">
                     03
                   </span>
                   <div>
-                    <strong className="block text-[#e8f4ff] mb-0.5">Apruebas y reservamos</strong>
+                    <strong className="block text-[#eef7ff] mb-0.5">Apruebas y reservamos</strong>
                     Si aceptas, apruebas desde &ldquo;Mis solicitudes&rdquo; y coordinamos el abono por transferencia o Deuna!.
                   </div>
                 </li>
                 <li className="flex gap-3">
-                  <span className="font-mono text-xs font-bold text-[#6cc4ff] shrink-0 mt-0.5">
+                  <span className="font-mono text-xs font-bold text-[#5cd1ff] shrink-0 mt-0.5">
                     04
                   </span>
                   <div>
-                    <strong className="block text-[#e8f4ff] mb-0.5">Llega a tu provincia</strong>
+                    <strong className="block text-[#eef7ff] mb-0.5">Llega a tu provincia</strong>
                     Revisamos la caja al llegar a Ecuador y la despachamos con doble protección.
                   </div>
                 </li>
               </ol>
             </div>
 
-            <div className="bg-[#082054] border border-[#1f4794] rounded-xl p-5 space-y-3 text-xs text-[#9ec2ec]">
+            <div className="bg-[#082152] border border-[#1e4fa8] rounded-xl p-5 space-y-3 text-xs text-[#a6d2fa]">
               <div className="flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-[#6cc4ff] shrink-0 mt-0.5" />
+                <Clock className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#e8f4ff]">Tiempos habituales:</strong> entre 2 y 5 semanas según origen (EE.UU. o Japón).
+                  <strong className="text-[#eef7ff]">Tiempos habituales:</strong> entre 2 y 5 semanas según origen (EE.UU. o Japón).
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-[#6cc4ff] shrink-0 mt-0.5" />
+                <ShieldCheck className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#e8f4ff]">Garantía de originalidad:</strong> solo importamos piezas con licencia oficial en caja sellada.
+                  <strong className="text-[#eef7ff]">Garantía de originalidad:</strong> solo importamos piezas con licencia oficial en caja sellada.
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-[#6cc4ff] shrink-0 mt-0.5" />
+                <Sparkles className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-[#e8f4ff]">Sin costo por cotizar:</strong> puedes cancelar libremente antes de aprobar la importación.
+                  <strong className="text-[#eef7ff]">Sin costo por cotizar:</strong> puedes cancelar libremente antes de aprobar la importación.
                 </span>
               </div>
             </div>
@@ -741,7 +725,7 @@ export function CustomRequestView({
               <div className="bg-[#0b3a36] border border-[#1f7a68] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="w-5 h-5 text-[#7ef0a6] shrink-0 mt-0.5" />
-                  <div className="text-xs sm:text-sm text-[#e8f4ff] space-y-2">
+                  <div className="text-xs sm:text-sm text-[#eef7ff] space-y-2">
                     <div>
                       <p className="font-semibold">
                         ¡Solicitud enviada! Código{' '}
@@ -781,41 +765,41 @@ export function CustomRequestView({
           })()}
 
           {!user ? (
-            <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-8 sm:p-12 text-center">
-              <PackageSearch className="w-10 h-10 text-[#6cc4ff] mx-auto mb-3" strokeWidth={1.5} />
-              <h2 className="font-display text-xl font-bold text-[#e8f4ff] mb-2">
+            <div className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-8 sm:p-12 text-center">
+              <PackageSearch className="w-10 h-10 text-[#5cd1ff] mx-auto mb-3" strokeWidth={1.5} />
+              <h2 className="font-display text-xl font-bold text-[#eef7ff] mb-2">
                 Inicia sesión para ver tus encargos
               </h2>
-              <p className="text-sm text-[#a6c8f0] max-w-md mx-auto mb-6 leading-relaxed">
+              <p className="text-sm text-[#b0d9ff] max-w-md mx-auto mb-6 leading-relaxed">
                 Aquí aparecerán tus solicitudes bajo pedido, cotizaciones en USD y el avance de importación hacia Ecuador.
               </p>
               <button
                 type="button"
                 onClick={() => void onSignIn()}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-sm font-bold cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] text-[#041533] text-sm font-bold cursor-pointer"
               >
                 <LogIn className="w-4 h-4" />
                 <span>Continuar con Google</span>
               </button>
             </div>
           ) : loading ? (
-            <div className="py-16 flex items-center justify-center gap-2 text-sm text-[#98c0eb]">
+            <div className="py-16 flex items-center justify-center gap-2 text-sm text-[#a1d0f8]">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Cargando tus solicitudes...</span>
             </div>
           ) : requests.length === 0 ? (
-            <div className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-8 sm:p-12 text-center">
-              <PackageSearch className="w-10 h-10 text-[#6cc4ff] mx-auto mb-3" strokeWidth={1.5} />
-              <h2 className="font-display text-xl font-bold text-[#e8f4ff] mb-2">
+            <div className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-8 sm:p-12 text-center">
+              <PackageSearch className="w-10 h-10 text-[#5cd1ff] mx-auto mb-3" strokeWidth={1.5} />
+              <h2 className="font-display text-xl font-bold text-[#eef7ff] mb-2">
                 Aún no tienes figuras bajo pedido
               </h2>
-              <p className="text-sm text-[#a6c8f0] max-w-md mx-auto mb-6 leading-relaxed">
+              <p className="text-sm text-[#b0d9ff] max-w-md mx-auto mb-6 leading-relaxed">
                 Cuéntanos qué personaje o edición estás buscando y te preparamos una cotización personalizada.
               </p>
               <button
                 type="button"
                 onClick={() => setSubTab('new')}
-                className="px-5 py-2.5 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] text-[#041438] text-sm font-bold cursor-pointer"
+                className="px-5 py-2.5 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] text-[#041533] text-sm font-bold cursor-pointer"
               >
                 Crear primera solicitud
               </button>
@@ -832,16 +816,16 @@ export function CustomRequestView({
                 return (
                   <article
                     key={req.id}
-                    className="bg-[#0c2861] border border-[#224e9e] rounded-xl p-5 sm:p-6 space-y-5"
+                    className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-5 sm:p-6 space-y-5"
                   >
                     {/* Top row */}
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#1f4794]">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#1e4fa8]">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <button
                             type="button"
                             onClick={() => handleCopy(req.requestCode)}
-                            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#6cc4ff] hover:text-[#a8dcff] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#5cd1ff] hover:text-[#a8e4ff] cursor-pointer"
                             title="Copiar código"
                           >
                             <span>{req.requestCode}</span>
@@ -851,20 +835,20 @@ export function CustomRequestView({
                               <Copy className="w-3 h-3" />
                             )}
                           </button>
-                          <span className="text-[#4b85db]/60">·</span>
-                          <span className="text-xs text-[#98c0eb]">
+                          <span className="text-[#3f93f0]/60">·</span>
+                          <span className="text-xs text-[#a1d0f8]">
                             {req.createdAtMs ? formatDateTimeEs(req.createdAtMs) : 'Recién enviada'}
                           </span>
                         </div>
-                        <h3 className="font-display text-lg sm:text-xl font-bold text-[#e8f4ff]">
+                        <h3 className="font-display text-lg sm:text-xl font-bold text-[#eef7ff]">
                           {req.characterName}
                         </h3>
-                        <p className="text-xs sm:text-sm text-[#a8caf0]">
+                        <p className="text-xs sm:text-sm text-[#b5dcff]">
                           {req.animeSeries}
                           {req.brandLine ? ` · ${req.brandLine}` : ''}
                           {req.scaleOrSize ? ` · ${req.scaleOrSize}` : ''}
                           {' · '}
-                          Cantidad: <strong className="text-[#e8f4ff] tabular-nums">{req.quantity}</strong>
+                          Cantidad: <strong className="text-[#eef7ff] tabular-nums">{req.quantity}</strong>
                         </p>
                       </div>
 
@@ -872,7 +856,7 @@ export function CustomRequestView({
                         <p className={`text-sm font-bold ${statusMeta.textClass}`}>
                           {statusMeta.label}
                         </p>
-                        <p className="text-xs text-[#98c0eb] mt-0.5 max-w-xs">
+                        <p className="text-xs text-[#a1d0f8] mt-0.5 max-w-xs">
                           {statusMeta.description}
                         </p>
                       </div>
@@ -887,12 +871,12 @@ export function CustomRequestView({
                             <div key={step.key} className="space-y-1.5">
                               <div
                                 className={`h-1.5 rounded-full transition-colors ${
-                                  done ? 'bg-[#4fb7ff]' : 'bg-[#193b80]'
+                                  done ? 'bg-[#38bdf8]' : 'bg-[#16408c]'
                                 }`}
                               />
                               <p
                                 className={`text-[10px] sm:text-xs truncate ${
-                                  done ? 'text-[#e8f4ff] font-medium' : 'text-[#7ca5d6]'
+                                  done ? 'text-[#eef7ff] font-medium' : 'text-[#7eb7eb]'
                                 }`}
                               >
                                 {step.label}
@@ -905,25 +889,25 @@ export function CustomRequestView({
 
                     {/* Official Admin Quote Box */}
                     {(req.quotedPriceUsd > 0 || req.estimatedWeeks || req.adminNotes) && (
-                      <div className="bg-[#082054] border border-[#4fb7ff]/60 rounded-lg p-4 space-y-2">
+                      <div className="bg-[#082152] border border-[#38bdf8]/60 rounded-lg p-4 space-y-2">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#6cc4ff] uppercase tracking-wider">
+                          <span className="text-xs font-semibold text-[#5cd1ff] uppercase tracking-wider">
                             Cotización Daniels Toys
                           </span>
                           {req.quotedPriceUsd > 0 && (
-                            <span className="font-display text-xl font-extrabold text-[#eef6ff] tabular-nums">
+                            <span className="font-display text-xl font-extrabold text-[#f4faff] tabular-nums">
                               {formatMxn(req.quotedPriceUsd)}
                             </span>
                           )}
                         </div>
                         {req.estimatedWeeks && (
-                          <p className="text-xs text-[#cbe3fc]">
-                            <strong className="text-[#e8f4ff]">Tiempo estimado:</strong>{' '}
+                          <p className="text-xs text-[#d4efff]">
+                            <strong className="text-[#eef7ff]">Tiempo estimado:</strong>{' '}
                             {req.estimatedWeeks}
                           </p>
                         )}
                         {req.adminNotes && (
-                          <p className="text-xs text-[#a8caf0] leading-relaxed">
+                          <p className="text-xs text-[#b5dcff] leading-relaxed">
                             {req.adminNotes}
                           </p>
                         )}
@@ -931,42 +915,42 @@ export function CustomRequestView({
                     )}
 
                     {/* Details Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#a8caf0]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#b5dcff]">
                       <div>
-                        <span className="block text-[#7ca5d6]">Edición</span>
-                        <span className="text-[#e8f4ff] font-medium">
+                        <span className="block text-[#7eb7eb]">Edición</span>
+                        <span className="text-[#eef7ff] font-medium">
                           {EDITION_PREFERENCE_META[req.editionPreference].label}
                         </span>
                         {req.wantProtector && (
-                          <span className="block text-[#6cc4ff] mt-0.5">
+                          <span className="block text-[#5cd1ff] mt-0.5">
                             + Con protector acrílico
                           </span>
                         )}
                       </div>
                       <div>
-                        <span className="block text-[#7ca5d6]">Presupuesto ref.</span>
-                        <span className="text-[#e8f4ff] font-medium tabular-nums">
+                        <span className="block text-[#7eb7eb]">Presupuesto ref.</span>
+                        <span className="text-[#eef7ff] font-medium tabular-nums">
                           {req.maxBudgetUsd > 0 ? formatMxn(req.maxBudgetUsd) : 'Sin tope definido'}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-[#7ca5d6]">Destino</span>
-                        <span className="text-[#e8f4ff] font-medium">
+                        <span className="block text-[#7eb7eb]">Destino</span>
+                        <span className="text-[#eef7ff] font-medium">
                           {req.city}, {req.province}
                         </span>
-                        <span className="block text-[#98c0eb] mt-0.5">{req.phone}</span>
+                        <span className="block text-[#a1d0f8] mt-0.5">{req.phone}</span>
                       </div>
                     </div>
 
                     {(req.notes || safeLink) && (
-                      <div className="space-y-1.5 text-xs text-[#a8caf0] pt-2 border-t border-[#1c428a]/70">
+                      <div className="space-y-1.5 text-xs text-[#b5dcff] pt-2 border-t border-[#1a489c]/70">
                         {req.notes && <p className="leading-relaxed">{req.notes}</p>}
                         {safeLink && (
                           <a
                             href={req.referenceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-[#6cc4ff] hover:text-[#a8dcff] underline underline-offset-2 break-all"
+                            className="inline-flex items-center gap-1.5 text-[#5cd1ff] hover:text-[#a8e4ff] underline underline-offset-2 break-all"
                           >
                             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                             <span>Ver enlace de referencia</span>
@@ -977,13 +961,13 @@ export function CustomRequestView({
 
                     {/* Owner Actions */}
                     {!isTerminal && (canApprove || canCancel) && (
-                      <div className="pt-3 border-t border-[#1f4794] flex flex-wrap items-center justify-end gap-2.5">
+                      <div className="pt-3 border-t border-[#1e4fa8] flex flex-wrap items-center justify-end gap-2.5">
                         {canApprove && (
                           <button
                             type="button"
                             disabled={busyId === req.id}
                             onClick={() => void handleApprove(req.id)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#4fb7ff] hover:bg-[#70c8ff] disabled:opacity-60 text-[#041438] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#38bdf8] hover:bg-[#72d4ff] disabled:opacity-60 text-[#041533] text-xs font-bold cursor-pointer"
                           >
                             {busyId === req.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -997,19 +981,19 @@ export function CustomRequestView({
                         {canCancel &&
                           (confirmCancelId === req.id ? (
                             <div className="flex items-center gap-2">
-                              <span className="text-xs text-[#ffb3c6]">¿Cancelar?</span>
+                              <span className="text-xs text-[#ffa3a3]">¿Cancelar?</span>
                               <button
                                 type="button"
                                 disabled={busyId === req.id}
                                 onClick={() => void handleCancel(req.id)}
-                                className="px-3 py-1.5 rounded-lg bg-[#8c2d4b] hover:bg-[#a63559] text-[#fff] text-xs font-semibold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#993131] hover:bg-[#b33b3b] text-[#fff] text-xs font-semibold cursor-pointer"
                               >
                                 Sí, cancelar
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmCancelId(null)}
-                                className="px-3 py-1.5 rounded-lg border border-[#2a5ab3] text-[#cbe3fc] text-xs cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg border border-[#2864c4] text-[#d4efff] text-xs cursor-pointer"
                               >
                                 No
                               </button>
@@ -1018,7 +1002,7 @@ export function CustomRequestView({
                             <button
                               type="button"
                               onClick={() => setConfirmCancelId(req.id)}
-                              className="px-3.5 py-2 rounded-lg border border-[#3a5c9e] hover:border-[#ff9fb6] text-xs font-medium text-[#cbe3fc] hover:text-[#ff9fb6] transition-colors cursor-pointer"
+                              className="px-3.5 py-2 rounded-lg border border-[#3568bd] hover:border-[#ff8f8f] text-xs font-medium text-[#d4efff] hover:text-[#ff8f8f] transition-colors cursor-pointer"
                             >
                               Cancelar solicitud
                             </button>

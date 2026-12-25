@@ -1,31 +1,42 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-display: "Kanit", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-ocean-950: #041130;
-  --color-ocean-900: #071c47;
-  --color-ocean-850: #092152;
-  --color-ocean-800: #0c2861;
-  --color-ocean-700: #1761db;
-  --color-ocean-600: #2270f0;
-  --color-ocean-300: #6cc4ff;
-  --color-ocean-100: #cbe3fc;
-  --color-ocean-50: #e8f4ff;
+  /* Azul (60% canvas & 30% structural surfaces) */
+  --color-ocean-950: #04132e;
+  --color-ocean-900: #061c45;
+  --color-ocean-850: #092459;
+  --color-ocean-800: #0c2d6e;
+  --color-ocean-700: #1558d6;
+  --color-ocean-600: #206bf0;
+
+  /* Celeste (secondary highlights, borders & readable sky text) */
+  --color-ocean-300: #5cd1ff;
+  --color-ocean-100: #d1ecff;
+  --color-ocean-50: #eef7ff;
+
+  /* Pulse (vibrant magenta-rose dominant accent, WCAG AA verified) */
+  --color-pulse-700: #b0085d;
+  --color-pulse-600: #d90b74;
+  --color-pulse-500: #f01c88;
+  --color-pulse-400: #ff45a2;
+  --color-pulse-300: #ff5cae;
+  --color-pulse-100: #ffd6ea;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background-color: #071c47;
-    color: #e8f4ff;
+    background-color: #061c45;
+    color: #eef7ff;
     color-scheme: dark;
   }
 
-  h1, h2, h3, .font-display {
+  h1, h2, .font-display {
     font-family: var(--font-display);
   }
 
@@ -34,8 +45,8 @@
   }
 
   select option {
-    background-color: #092152;
-    color: #e8f4ff;
+    background-color: #092459;
+    color: #eef7ff;
   }
 
   button:focus-visible,
@@ -43,7 +54,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #6cc4ff;
+    outline: 2px solid #ff45a2;
     outline-offset: 2px;
   }
 }
