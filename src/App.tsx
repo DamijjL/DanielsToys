@@ -21,6 +21,7 @@ import { ProductDetailModal } from './components/ProductDetailModal';
 import { ShippingSection } from './components/ShippingSection';
 import { DEFAULT_CATALOG, PROTECTOR_SURCHARGE_MXN } from './data/catalog';
 import { installGlobalErrorListeners, recordAppIssue } from './lib/diagnostics';
+import { useDeviceProfile } from './hooks/useDeviceProfile';
 import {
   auth,
   createUserWithEmailAndPassword,
@@ -40,16 +41,20 @@ import {
   createOrderAtomic,
   emitAdminNotificationNonBlocking,
   ensureUserDocuments,
+  fetchPublicBankAccounts,
+  fetchPublicPaymentConfig,
   fetchPublicProducts,
   fetchPublicStoreSettings,
   fetchUserCart,
   fetchUserCustomRequests,
+  fetchUserOrderPayments,
   fetchUserOrders,
   fetchUserPrivateInfo,
   fetchUserWishlist,
   logSecurityEvent,
   removeCartItemRemote,
   saveUserPrivateInfo,
+  submitOrderPaymentProof,
   subscribeAdminNotifications,
   syncAccountRegistry,
   toggleWishlistRemote,
@@ -58,14 +63,18 @@ import {
   type CreateCustomRequestInput,
 } from './lib/firestoreService';
 import type { EmailSignupPayload } from './components/AccountView';
+import { DEFAULT_PAYMENT_CONFIG } from './lib/payments';
 import { DEFAULT_STORE_SETTINGS } from './lib/whatsapp';
 import {
   BLUEPRINT_LIMITS,
   type ActiveTab,
   type AdminNotification,
+  type BankAccountEntry,
   type CartItem,
   type CustomRequest,
   type Order,
+  type OrderPaymentRecord,
+  type PaymentConfig,
   type PaymentMethod,
   type Product,
   type ProductVariant,
@@ -115,6 +124,7 @@ function readTabFromHash(): ActiveTab {
 }
 
 export default function App() {
+  const deviceProfile = useDeviceProfile();
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => readTabFromHash());
   const [catalogFavOnly, setCatalogFavOnly] = useState(false);
   const [customRequestPrefill, setCustomRequestPrefill] = useState('');
@@ -141,16 +151,19 @@ export default function App() {
   const [shippingZone, setShippingZone] = useState<ShippingZone>('cdmx');
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('estandar');
 
-  // Orders state
+  // Orders & digital payment proofs state
   const [orders, setOrders] = useState<Order[]>([]);
+  const [orderPayments, setOrderPayments] = useState<Record<string, OrderPaymentRecord>>({});
   const [ordersLoading, setOrdersLoading] = useState(false);
 
   // Custom figure requests ("bajo pedido") state
   const [customRequests, setCustomRequests] = useState<CustomRequest[]>([]);
   const [customRequestsLoading, setCustomRequestsLoading] = useState(false);
 
-  // Public owner contact / demo phase settings
+  // Public owner contact / demo phase settings & digital payment config
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [bankAccounts, setBankAccounts] = useState<BankAccountEntry[]>([]);
 
   // Live developer notifications (subscribed ONLY when isAdmin === true)
   const [adminNotifications, setAdminNotifications] = useState<AdminNotification[]>([]);
@@ -183,6 +196,8 @@ export default function App() {
     installGlobalErrorListeners();
     void loadCatalog();
     void fetchPublicStoreSettings().then(setStoreSettings);
+    void fetchPublicPaymentConfig().then(setPaymentConfig);
+    void fetchPublicBankAccounts().then(setBankAccounts);
   }, [loadCatalog]);
 
   // Attach real-time developer notification listener strictly for verified admins
@@ -255,10 +270,15 @@ export default function App() {
   const loadOrders = useCallback(async (uid: string) => {
     setOrdersLoading(true);
     try {
-      const list = await fetchUserOrders(uid);
+      const [list, payMap] = await Promise.all([
+        fetchUserOrders(uid),
+        fetchUserOrderPayments(uid),
+      ]);
       setOrders(list);
+      setOrderPayments(payMap);
     } catch {
       setOrders([]);
+      setOrderPayments({});
     } finally {
       setOrdersLoading(false);
     }
@@ -285,6 +305,7 @@ export default function App() {
         setAuthResolved(true);
         setSavedAddress(null);
         setOrders([]);
+        setOrderPayments({});
         setCustomRequests([]);
         if (readTabFromHash() === 'admin') {
           setActiveTab('tienda');
@@ -298,6 +319,7 @@ export default function App() {
         setAuthResolved(true);
         setSavedAddress(null);
         setOrders([]);
+        setOrderPayments({});
         setCustomRequests([]);
         if (readTabFromHash() === 'admin') {
           setActiveTab('tienda');
@@ -326,6 +348,7 @@ export default function App() {
           remoteCart,
           remoteWishlist,
           remoteOrders,
+          remotePayments,
           remoteRequests,
         ] = await Promise.all([
           checkIsAdmin(nextUser),
@@ -333,6 +356,7 @@ export default function App() {
           fetchUserCart(nextUser.uid),
           fetchUserWishlist(nextUser.uid),
           fetchUserOrders(nextUser.uid),
+          fetchUserOrderPayments(nextUser.uid),
           fetchUserCustomRequests(nextUser.uid),
         ]);
 
@@ -344,6 +368,7 @@ export default function App() {
         }
         setSavedAddress(privateInfo);
         setOrders(remoteOrders);
+        setOrderPayments(remotePayments);
         setCustomRequests(remoteRequests);
 
         // Merge any guest cart items into remote cart once on login
@@ -699,6 +724,23 @@ export default function App() {
     [orders, user, showToast],
   );
 
+  const handleSubmitPaymentProof = useCallback(
+    async (payload: {
+      order: Order;
+      method: PaymentMethod;
+      referenceCode: string;
+      payerName: string;
+      receiptNote: string;
+    }): Promise<OrderPaymentRecord> => {
+      if (!user) throw new Error('Inicia sesión para registrar tu comprobante de pago.');
+      const saved = await submitOrderPaymentProof(user, payload);
+      setOrderPayments((prev) => ({ ...prev, [saved.orderId]: saved }));
+      showToast('Comprobante de pago enviado');
+      return saved;
+    },
+    [user, showToast],
+  );
+
   const handleSaveAddress = useCallback(
     async (addr: ShippingAddress) => {
       if (!user) return;
@@ -839,7 +881,10 @@ export default function App() {
   const cartSubtotal = cart.reduce((sum, it) => sum + it.unitPriceMxn * it.quantity, 0);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#061c45] text-[#eef7ff]">
+    <div
+      data-device={deviceProfile.category}
+      className="min-h-dvh flex flex-col bg-[#061c45] text-[#eef7ff] pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
+    >
       <Navbar
         activeTab={activeTab}
         onNavigate={(tab) => navigate(tab)}
@@ -926,12 +971,16 @@ export default function App() {
           <OrdersView
             user={user}
             orders={orders}
+            orderPayments={orderPayments}
+            paymentConfig={paymentConfig}
+            bankAccounts={bankAccounts}
             loading={ordersLoading}
             onRefresh={() => {
               if (user) void loadOrders(user.uid);
             }}
             onSignIn={handleSignIn}
             onCancelOrder={handleCancelOrder}
+            onSubmitPaymentProof={handleSubmitPaymentProof}
             onExploreCatalog={() => navigate('catalogo')}
           />
         )}
@@ -970,6 +1019,10 @@ export default function App() {
             notifications={adminNotifications}
             storeSettings={storeSettings}
             onStoreSettingsUpdated={setStoreSettings}
+            paymentConfig={paymentConfig}
+            onPaymentConfigUpdated={setPaymentConfig}
+            bankAccounts={bankAccounts}
+            onBankAccountsUpdated={setBankAccounts}
             initialSection={adminInitialSection}
             initialSectionKey={adminSectionKey}
           />
@@ -1007,6 +1060,9 @@ export default function App() {
         onSubmitOrder={handleSubmitOrder}
         onViewOrders={() => navigate('pedidos')}
         storeSettings={storeSettings}
+        paymentConfig={paymentConfig}
+        bankAccounts={bankAccounts}
+        onSubmitPaymentProof={handleSubmitPaymentProof}
       />
 
       <FloatingContactWidget

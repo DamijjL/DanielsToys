@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   Eye,
   EyeOff,
   KeyRound,
@@ -39,6 +40,7 @@ import {
 } from '../lib/firebase';
 import {
   fetchAccountRegistryAdmin,
+  fetchAllOrderPaymentsAdmin,
   fetchConsoleVaultAdmin,
   fetchSecurityLogsAdmin,
   logSecurityEvent,
@@ -65,18 +67,32 @@ import { formatDateTimeEs } from '../lib/shipping';
 import type {
   AccountRegistryRecord,
   AdminNotification,
+  BankAccountEntry,
   ConsoleVaultRecord,
+  Order,
+  OrderPaymentRecord,
+  PaymentConfig,
   Product,
   SecurityEventType,
   SecurityLog,
   StoreSettings,
 } from '../types/store';
+import { AdminPaymentsTab } from './AdminPaymentsTab';
+
+export type ConsoleSubTab = 'analysis' | 'payments' | 'accounts' | 'logs' | 'layers';
 
 interface SecurityConsoleTabProps {
   currentUser: User | null;
   products: Product[];
+  orders: Order[];
+  paymentConfig: PaymentConfig;
+  onPaymentConfigUpdated: (next: PaymentConfig) => void;
+  bankAccounts: BankAccountEntry[];
+  onBankAccountsUpdated: (next: BankAccountEntry[]) => void;
   storeSettings: StoreSettings;
   notifications: AdminNotification[];
+  initialSubTab?: ConsoleSubTab;
+  initialSubTabKey?: number;
   onFlash: (msg: string) => void;
   onError: (msg: string) => void;
 }
@@ -94,15 +110,22 @@ const EVENT_LABELS: Record<SecurityEventType, string> = {
   pii_revealed: 'Datos personales revelados',
   account_status_changed: 'Cambio de estado de cuenta',
   admin_role_changed: 'Cambio de permisos admin',
+  payment_config_updated: 'Configuración de pagos actualizada',
+  payment_reviewed: 'Comprobante de pago revisado',
 };
-
-type ConsoleSubTab = 'analysis' | 'accounts' | 'logs' | 'layers';
 
 export function SecurityConsoleTab({
   currentUser,
   products,
+  orders,
+  paymentConfig,
+  onPaymentConfigUpdated,
+  bankAccounts,
+  onBankAccountsUpdated,
   storeSettings,
   notifications,
+  initialSubTab = 'analysis',
+  initialSubTabKey = 0,
   onFlash,
   onError,
 }: SecurityConsoleTabProps) {
@@ -137,15 +160,22 @@ export function SecurityConsoleTab({
   );
   const lastActivityRef = useRef<number>(Date.now());
 
-  const [subTab, setSubTab] = useState<ConsoleSubTab>('analysis');
+  const [subTab, setSubTab] = useState<ConsoleSubTab>(initialSubTab);
   const [accounts, setAccounts] = useState<AccountRegistryRecord[]>([]);
   const [logs, setLogs] = useState<SecurityLog[]>([]);
+  const [orderPayments, setOrderPayments] = useState<Record<string, OrderPaymentRecord>>({});
   const [diagReport, setDiagReport] = useState<DiagnosticReport | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [piiVisible, setPiiVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [busyUid, setBusyUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSubTabKey > 0) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab, initialSubTabKey]);
 
   const hasPasswordProvider = Boolean(
     currentUser?.providerData?.some((p) => p.providerId === 'password'),
@@ -188,12 +218,14 @@ export function SecurityConsoleTab({
     setLoadingData(true);
     onError('');
     try {
-      const [accList, logList] = await Promise.all([
+      const [accList, logList, payMap] = await Promise.all([
         fetchAccountRegistryAdmin(),
         fetchSecurityLogsAdmin(),
+        fetchAllOrderPaymentsAdmin().catch(() => ({} as Record<string, OrderPaymentRecord>)),
       ]);
       setAccounts(accList);
       setLogs(logList);
+      setOrderPayments(payMap);
       await executeAnalysis(accList, logList);
     } catch {
       onError('No se pudieron cargar los registros de la consola de seguridad.');
@@ -224,6 +256,7 @@ export function SecurityConsoleTab({
       setRotateConfirmed(false);
       setAccounts([]);
       setLogs([]);
+      setOrderPayments({});
       setDiagReport(null);
       void logSecurityEvent(currentUser, {
         eventType: 'console_locked',
@@ -1113,6 +1146,16 @@ export function SecurityConsoleTab({
           </button>
           <button
             type="button"
+            onClick={() => setSubTab('payments')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+              subTab === 'payments' ? 'bg-[#1a1a1a] text-white border border-[#3a3a3a]' : 'text-[#9a9a9a] hover:text-white'
+            }`}
+          >
+            <CreditCard className="w-3.5 h-3.5 text-[#5cd1ff]" />
+            <span>Pagos</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setSubTab('accounts')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
               subTab === 'accounts' ? 'bg-[#1a1a1a] text-white border border-[#3a3a3a]' : 'text-[#9a9a9a] hover:text-white'
@@ -1336,6 +1379,21 @@ export function SecurityConsoleTab({
             </div>
           </div>
         </div>
+      ) : subTab === 'payments' ? (
+        <AdminPaymentsTab
+          currentUser={currentUser}
+          orders={orders}
+          orderPayments={orderPayments}
+          onOrderPaymentUpdated={(orderId, rec) =>
+            setOrderPayments((prev) => ({ ...prev, [orderId]: rec }))
+          }
+          paymentConfig={paymentConfig}
+          onPaymentConfigUpdated={onPaymentConfigUpdated}
+          bankAccounts={bankAccounts}
+          onBankAccountsUpdated={onBankAccountsUpdated}
+          onFlash={onFlash}
+          onError={onError}
+        />
       ) : subTab === 'accounts' ? (
         <div className="bg-[#050505] border border-[#1f1f1f] rounded-xl overflow-x-auto">
           <table className="w-full text-left text-xs min-w-[760px]">

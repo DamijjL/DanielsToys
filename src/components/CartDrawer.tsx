@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
+  FileText,
   Loader2,
   LogIn,
   MessageCircle,
@@ -31,16 +33,25 @@ import {
   formatWhatsAppDisplay,
 } from '../lib/whatsapp';
 import {
+  getEnabledPaymentMethods,
+  isDigitalPaymentMethod,
+} from '../lib/payments';
+import {
   BLUEPRINT_LIMITS,
+  type BankAccountEntry,
   type CartItem,
   type Order,
+  type OrderPaymentRecord,
+  type PaymentConfig,
   type PaymentMethod,
   type ShippingAddress,
   type ShippingMethod,
   type ShippingZone,
   type StoreSettings,
 } from '../types/store';
+import { DigitalPaymentInstructions } from './DigitalPaymentInstructions';
 import { ResilientImage } from './ResilientImage';
+import { TermsModal } from './TermsModal';
 
 interface CartDrawerProps {
   open: boolean;
@@ -75,6 +86,15 @@ interface CartDrawerProps {
   }) => Promise<Order>;
   onViewOrders: () => void;
   storeSettings: StoreSettings;
+  paymentConfig: PaymentConfig;
+  bankAccounts?: BankAccountEntry[];
+  onSubmitPaymentProof: (payload: {
+    order: Order;
+    method: PaymentMethod;
+    referenceCode: string;
+    payerName: string;
+    receiptNote: string;
+  }) => Promise<OrderPaymentRecord>;
 }
 
 type DrawerStep = 'cart' | 'checkout' | 'receipt';
@@ -95,12 +115,16 @@ export function CartDrawer({
   onSubmitOrder,
   onViewOrders,
   storeSettings,
+  paymentConfig,
+  bankAccounts = [],
+  onSubmitPaymentProof,
 }: CartDrawerProps) {
   const [step, setStep] = useState<DrawerStep>('cart');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [couponFeedback, setCouponFeedback] = useState<{ text: string; valid: boolean } | null>(null);
 
+  const enabledPaymentMethods = getEnabledPaymentMethods(paymentConfig, bankAccounts);
   const [recipientName, setRecipientName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -108,14 +132,25 @@ export function CartDrawer({
   const [stateName, setStateName] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('contra_entrega');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    () => enabledPaymentMethods[0] ?? 'contra_entrega',
+  );
   const [saveAddress, setSaveAddress] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [confirmedPayment, setConfirmedPayment] = useState<OrderPaymentRecord | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  useEffect(() => {
+    if (!enabledPaymentMethods.includes(paymentMethod)) {
+      setPaymentMethod(enabledPaymentMethods[0] ?? 'contra_entrega');
+    }
+  }, [enabledPaymentMethods, paymentMethod]);
 
   useEffect(() => {
     if (!savedAddress) return;
@@ -173,7 +208,10 @@ export function CartDrawer({
     if (step === 'receipt') {
       setStep('cart');
       setConfirmedOrder(null);
+      setConfirmedPayment(null);
+      setAcceptedTerms(false);
     }
+    setTermsOpen(false);
     setErrorMsg('');
     onClose();
   };
@@ -195,6 +233,12 @@ export function CartDrawer({
     setErrorMsg('');
     if (!user) {
       setErrorMsg('Inicia sesión con Google para guardar y rastrear tu pedido.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setErrorMsg(
+        'Lee el aviso sobre comprobantes y acepta los Términos y Condiciones para confirmar tu pedido.',
+      );
       return;
     }
     setSubmitting(true);
@@ -222,6 +266,7 @@ export function CartDrawer({
       setCouponInput('');
       setCouponFeedback(null);
       setNotes('');
+      setAcceptedTerms(false);
       setStep('receipt');
     } catch (err) {
       setErrorMsg(
@@ -243,7 +288,7 @@ export function CartDrawer({
       aria-label="Carrito de compras y envío"
     >
       <div
-        className="w-full max-w-lg h-full bg-[#0a275e] text-[#eef7ff] border-l border-[#245ebd] shadow-2xl flex flex-col"
+        className="w-full max-w-full sm:max-w-lg xl:max-w-xl h-full bg-[#0a275e] text-[#eef7ff] border-l border-[#245ebd] shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -674,7 +719,7 @@ export function CartDrawer({
                 <h3 className="text-xs font-bold text-[#5cd1ff] uppercase tracking-wider">
                   3. Forma de pago
                 </h3>
-                {(Object.keys(PAYMENT_METHODS) as PaymentMethod[]).map((pKey) => (
+                {enabledPaymentMethods.map((pKey) => (
                   <label
                     key={pKey}
                     className={`flex items-start gap-2.5 p-3 rounded-lg border text-xs cursor-pointer ${
@@ -714,6 +759,54 @@ export function CartDrawer({
                   className="w-full p-2.5 rounded-lg border border-[#2660bd] bg-[#061c45] text-sm text-[#eef7ff] placeholder:text-[#72a6db] resize-none"
                 />
               </div>
+
+              {/* Aviso obligatorio previo a Términos y Condiciones */}
+              <div className="rounded-xl border border-[#f59e0b]/75 bg-[#2b1d05] p-3.5 flex items-start gap-2.5 text-xs text-[#ffe6a7]">
+                <Camera className="w-4 h-4 text-[#fbbf24] shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold text-[#fde68a]">
+                    Aviso importante antes de comprar
+                  </p>
+                  <p className="leading-relaxed">
+                    <strong>Guarda capturas de pantalla de tus comprobantes de pago</strong>{' '}
+                    (Deuna!, transferencia, PayPhone, PayPal o recibo de tarjeta), el{' '}
+                    <strong>número de referencia / transacción</strong> y tu{' '}
+                    <strong>código de pedido</strong>. Verifica tus datos de envío antes de
+                    confirmar y, al recibir tu paquete, graba un video corto abriendo la caja para
+                    respaldar cualquier reclamo.
+                  </p>
+                </div>
+              </div>
+
+              {/* Aceptación obligatoria de Términos y Condiciones */}
+              <div className="rounded-xl border border-[#2864c4] bg-[#08204f] p-3.5 space-y-2">
+                <label className="flex items-start gap-2.5 text-xs text-[#e0f2fe] cursor-pointer leading-relaxed">
+                  <input
+                    id="co-terms"
+                    type="checkbox"
+                    required
+                    checked={acceptedTerms}
+                    onChange={(e) => {
+                      setAcceptedTerms(e.target.checked);
+                      if (e.target.checked && errorMsg) setErrorMsg('');
+                    }}
+                    className="mt-0.5 w-4 h-4 accent-[#d90b74] shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    Confirmo que leí el aviso para guardar mis comprobantes y{' '}
+                    <strong className="text-white">acepto los Términos y Condiciones</strong> de
+                    compra y envío.
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setTermsOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5cd1ff] hover:text-white underline underline-offset-2 pl-6 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Leer Términos y Condiciones completos</span>
+                </button>
+              </div>
             </div>
 
             <div className="border-t border-[#1e50ab] bg-[#08204f] px-5 py-4 space-y-3 shrink-0">
@@ -727,7 +820,7 @@ export function CartDrawer({
               </div>
               <button
                 type="submit"
-                disabled={submitting || !user}
+                disabled={submitting || !user || !acceptedTerms}
                 className="w-full h-12 rounded-lg bg-[#d90b74] hover:bg-[#f01c88] disabled:bg-[#0e3170] disabled:text-[#6ea0d4] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed shadow-md shadow-[#d90b74]/30"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -735,6 +828,11 @@ export function CartDrawer({
                   {submitting ? 'Registrando pedido...' : `Confirmar pedido · ${formatMxn(total)}`}
                 </span>
               </button>
+              {user && !acceptedTerms && (
+                <p className="text-[11px] text-center text-[#fbbf24]">
+                  Marca la casilla de Términos y Condiciones para habilitar tu compra.
+                </p>
+              )}
             </div>
           </form>
         )}
@@ -789,6 +887,20 @@ export function CartDrawer({
                   <span className="tabular-nums">{formatMxn(confirmedOrder.totalMxn)}</span>
                 </div>
               </div>
+
+              {isDigitalPaymentMethod(confirmedOrder.paymentMethod) && (
+                <DigitalPaymentInstructions
+                  order={confirmedOrder}
+                  paymentConfig={paymentConfig}
+                  bankAccounts={bankAccounts}
+                  paymentRecord={confirmedPayment}
+                  onSubmitProof={async (payload) => {
+                    const saved = await onSubmitPaymentProof(payload);
+                    setConfirmedPayment(saved);
+                    return saved;
+                  }}
+                />
+              )}
 
               {(() => {
                 const summaryText = buildOrderWhatsAppMessage({
@@ -869,6 +981,13 @@ export function CartDrawer({
           </div>
         )}
       </div>
+
+      <TermsModal
+        open={termsOpen}
+        onClose={() => setTermsOpen(false)}
+        onAccept={() => setAcceptedTerms(true)}
+        ownerName={storeSettings.ownerName}
+      />
     </div>
   );
 }

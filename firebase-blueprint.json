@@ -444,7 +444,7 @@
         },
         "paymentMethod": {
           "type": "string",
-          "enum": ["contra_entrega", "transferencia", "tarjeta"],
+          "enum": ["contra_entrega", "deuna", "transferencia", "payphone", "paypal", "tarjeta"],
           "maxLength": 24
         },
         "trackingCode": {
@@ -969,7 +969,9 @@
             "console_password_rotated",
             "pii_revealed",
             "account_status_changed",
-            "admin_role_changed"
+            "admin_role_changed",
+            "payment_config_updated",
+            "payment_reviewed"
           ],
           "maxLength": 40
         },
@@ -1052,9 +1054,142 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PaymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Public digital payment destination config managed exclusively by admins (no secret API keys).",
+      "type": "object",
+      "properties": {
+        "cashOnDeliveryEnabled": { "type": "boolean" },
+        "deunaEnabled": { "type": "boolean" },
+        "deunaHolder": { "type": "string", "maxLength": 120 },
+        "deunaPhone": { "type": "string", "maxLength": 25 },
+        "deunaLink": { "type": "string", "maxLength": 300, "pattern": "^(|https://.+)$" },
+        "deunaQrUrl": { "type": "string", "maxLength": 500, "pattern": "^(|https://.+|/fb-img/[a-zA-Z0-9_\\-]+)$" },
+        "bankTransferEnabled": { "type": "boolean" },
+        "bankName": { "type": "string", "maxLength": 80 },
+        "bankAccountType": { "type": "string", "enum": ["ahorros", "corriente"], "maxLength": 16 },
+        "bankAccountNumber": { "type": "string", "maxLength": 40 },
+        "bankAccountHolder": { "type": "string", "maxLength": 120 },
+        "bankHolderId": { "type": "string", "maxLength": 20 },
+        "bankEmail": { "type": "string", "maxLength": 200 },
+        "payphoneEnabled": { "type": "boolean" },
+        "payphoneLink": { "type": "string", "maxLength": 300, "pattern": "^(|https://.+)$" },
+        "payphoneNote": { "type": "string", "maxLength": 160 },
+        "paypalEnabled": { "type": "boolean" },
+        "paypalLink": { "type": "string", "maxLength": 300, "pattern": "^(|https://.+)$" },
+        "paypalNote": { "type": "string", "maxLength": 160 },
+        "cardLinkEnabled": { "type": "boolean" },
+        "cardLinkUrl": { "type": "string", "maxLength": 300, "pattern": "^(|https://.+)$" },
+        "cardLinkLabel": { "type": "string", "maxLength": 80 },
+        "digitalInstructions": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cashOnDeliveryEnabled",
+        "deunaEnabled",
+        "deunaHolder",
+        "deunaPhone",
+        "deunaLink",
+        "deunaQrUrl",
+        "bankTransferEnabled",
+        "bankName",
+        "bankAccountType",
+        "bankAccountNumber",
+        "bankAccountHolder",
+        "bankHolderId",
+        "bankEmail",
+        "payphoneEnabled",
+        "payphoneLink",
+        "payphoneNote",
+        "paypalEnabled",
+        "paypalLink",
+        "paypalNote",
+        "cardLinkEnabled",
+        "cardLinkUrl",
+        "cardLinkLabel",
+        "digitalInstructions",
+        "updatedAt"
+      ]
+    },
+    "OrderPaymentRecord": {
+      "title": "OrderPaymentRecord",
+      "description": "Digital payment proof / reference submitted by the order owner and verified exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderCode": { "type": "string", "minLength": 7, "maxLength": 24, "pattern": "^DT-[A-Z0-9]{4,12}$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "method": { "type": "string", "enum": ["contra_entrega", "deuna", "transferencia", "payphone", "paypal", "tarjeta"], "maxLength": 24 },
+        "status": { "type": "string", "enum": ["pending_payment", "submitted", "verified", "rejected"], "maxLength": 24 },
+        "amountUsd": { "type": "number" },
+        "referenceCode": { "type": "string", "maxLength": 80 },
+        "payerName": { "type": "string", "maxLength": 120 },
+        "receiptNote": { "type": "string", "maxLength": 240 },
+        "reviewedBy": { "type": "string", "maxLength": 200 },
+        "reviewNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId",
+        "orderCode",
+        "userId",
+        "method",
+        "status",
+        "amountUsd",
+        "referenceCode",
+        "payerName",
+        "receiptNote",
+        "reviewedBy",
+        "reviewNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BankAccount": {
+      "title": "BankAccount",
+      "description": "Additional public Ecuadorian bank or cooperative account for direct and interbank transfers, managed strictly by admins.",
+      "type": "object",
+      "properties": {
+        "bankName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "accountType": { "type": "string", "enum": ["ahorros", "corriente"], "maxLength": 16 },
+        "accountNumber": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "accountHolder": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "holderId": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 200 },
+        "transferNote": { "type": "string", "maxLength": 160 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bankName",
+        "accountType",
+        "accountNumber",
+        "accountHolder",
+        "holderId",
+        "email",
+        "transferNote",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
+    "/paymentConfig/{docId}": {
+      "schema": { "$ref": "#/entities/PaymentConfig" },
+      "description": "Public digital payment destination config (docId: public). Readable by single-doc get; writable strictly by verified admins."
+    },
+    "/paymentConfig/{docId}/bankAccounts/{bankId}": {
+      "schema": { "$ref": "#/entities/BankAccount" },
+      "description": "Public Ecuadorian bank/cooperative accounts for direct and interbank transfers under docId: public. Readable publicly; writable/deletable strictly by verified admins."
+    },
+    "/orderPayments/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderPaymentRecord" },
+      "description": "Customer digital payment receipt references keyed by orderId. Owners can submit/update unverified receipts; only admins can mark verified or rejected."
+    },
     "/securityConfig/{docId}": {
       "schema": { "$ref": "#/entities/ConsoleVault" },
       "description": "Strictly admin-only PBKDF2-SHA256 hash for the Security Console second-factor master password (docId: consoleVault)."

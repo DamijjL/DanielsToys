@@ -20,26 +20,52 @@ import {
   PAYMENT_METHODS,
   SHIPPING_METHODS,
 } from '../lib/shipping';
-import type { Order, OrderItem } from '../types/store';
+import {
+  isDigitalPaymentMethod,
+  ORDER_PAYMENT_STATUS_META,
+} from '../lib/payments';
+import type {
+  BankAccountEntry,
+  Order,
+  OrderItem,
+  OrderPaymentRecord,
+  PaymentConfig,
+  PaymentMethod,
+} from '../types/store';
+import { DigitalPaymentInstructions } from './DigitalPaymentInstructions';
 import { ResilientImage } from './ResilientImage';
 
 interface OrdersViewProps {
   user: User | null;
   orders: Order[];
+  orderPayments: Record<string, OrderPaymentRecord>;
+  paymentConfig: PaymentConfig;
+  bankAccounts?: BankAccountEntry[];
   loading: boolean;
   onRefresh: () => void;
   onSignIn: () => Promise<void>;
   onCancelOrder: (orderId: string) => Promise<void>;
+  onSubmitPaymentProof: (payload: {
+    order: Order;
+    method: PaymentMethod;
+    referenceCode: string;
+    payerName: string;
+    receiptNote: string;
+  }) => Promise<OrderPaymentRecord>;
   onExploreCatalog: () => void;
 }
 
 export function OrdersView({
   user,
   orders,
+  orderPayments,
+  paymentConfig,
+  bankAccounts = [],
   loading,
   onRefresh,
   onSignIn,
   onCancelOrder,
+  onSubmitPaymentProof,
   onExploreCatalog,
 }: OrdersViewProps) {
   const [searchCode, setSearchCode] = useState('');
@@ -204,6 +230,19 @@ export function OrdersView({
                             <span className="text-[#96c9f7]">
                               {formatDateTimeEs(order.createdAtMs)}
                             </span>
+                            {isDigitalPaymentMethod(order.paymentMethod) && (() => {
+                              const rec = orderPayments[order.id];
+                              const pMeta = rec
+                                ? ORDER_PAYMENT_STATUS_META[rec.status]
+                                : ORDER_PAYMENT_STATUS_META.pending_payment;
+                              return (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ${pMeta.badgeClass}`}
+                                >
+                                  {pMeta.label}
+                                </span>
+                              );
+                            })()}
                           </div>
                           <p className="text-sm font-medium text-[#eef7ff] line-clamp-2">
                             {order.itemsSummary}
@@ -388,6 +427,17 @@ export function OrdersView({
                             )}
                           </div>
                         </div>
+
+                        {isDigitalPaymentMethod(order.paymentMethod) && order.status !== 'cancelled' && (
+                          <DigitalPaymentInstructions
+                            order={order}
+                            paymentConfig={paymentConfig}
+                            bankAccounts={bankAccounts}
+                            paymentRecord={orderPayments[order.id] ?? null}
+                            onSubmitProof={onSubmitPaymentProof}
+                            compact
+                          />
+                        )}
                       </div>
                     )}
                   </article>

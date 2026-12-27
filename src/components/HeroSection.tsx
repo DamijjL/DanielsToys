@@ -35,17 +35,17 @@ export function HeroSection({
         className="pointer-events-none absolute top-1/3 right-1/3 w-[320px] h-[320px] rounded-full bg-[#f01c88]/16 blur-3xl"
       />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <div className="relative mobile-compact-hero max-w-[var(--app-max-width,1280px)] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-18 lg:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-center">
           {/* Copy Column */}
           <div className="lg:col-span-7 space-y-6">
-            <p className="text-sm font-semibold text-[#ff5cae] tracking-wide">
+            <p className="text-xs sm:text-sm font-semibold text-[#ff5cae] tracking-wide">
               Tienda oficial de coleccionables · Envíos a todo Ecuador
             </p>
 
             <div className="space-y-4">
               <h1 className="font-display font-black leading-[1.02] tracking-[-0.02em] max-w-2xl">
-                <span className="block text-[2.95rem] sm:text-[3.9rem] lg:text-[4.55rem]">
+                <span className="block text-[clamp(2.1rem,6.5vw,4.55rem)]">
                   <span className="bg-gradient-to-r from-[#ffffff] via-[#d4f3ff] to-[#7dd8ff] bg-clip-text text-transparent drop-shadow-[0_4px_22px_rgba(92,209,255,0.32)]">
                     Figuras de{' '}
                   </span>
@@ -53,7 +53,7 @@ export function HeroSection({
                     anime
                   </span>
                 </span>
-                <span className="block text-[2.65rem] sm:text-[3.55rem] lg:text-[4.15rem] mt-1">
+                <span className="block text-[clamp(1.9rem,5.9vw,4.15rem)] mt-1">
                   <span className="bg-gradient-to-r from-[#bae6ff] via-[#5cd1ff] to-[#3a96ff] bg-clip-text text-transparent drop-shadow-[0_4px_24px_rgba(56,189,248,0.38)]">
                     listas para tu{' '}
                   </span>

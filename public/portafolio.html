@@ -1,0 +1,1836 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Portafolio Profesional — Diseño y Desarrollo Web</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0f172a;
+        --ink-soft: #475569;
+        --ink-muted: #64748b;
+        --line: #e2e8f0;
+        --surface: #f8fafc;
+        --accent: #0284c7;
+        --accent-bright: #38bdf8;
+        --navy: #071326;
+        --navy-mid: #0f2547;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #dbe3ee;
+        color: var(--ink);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1,
+      h2,
+      h3,
+      .display {
+        font-family: 'Poppins', 'Inter', sans-serif;
+        margin: 0;
+      }
+
+      /* Floating editor toolbar (hidden on PDF/print) */
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(7, 19, 38, 0.96);
+        backdrop-filter: blur(8px);
+        color: #f8fafc;
+        border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+        padding: 12px 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .toolbar-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 220px;
+      }
+
+      .toolbar-title {
+        font-family: 'Poppins', sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .toolbar-sub {
+        font-size: 11.5px;
+        color: #cbd5e1;
+      }
+
+      .toolbar-warn {
+        color: #fde68a;
+        font-weight: 600;
+      }
+
+      .toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .save-status {
+        font-size: 11.5px;
+        color: #7dd3fc;
+        padding: 0 6px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 9px 14px;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.1s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        background: #0284c7;
+        color: #ffffff;
+      }
+
+      .btn-primary:hover {
+        background: #0369a1;
+      }
+
+      .btn-ghost {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.18);
+        color: #e2e8f0;
+      }
+
+      .btn-ghost:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .btn-danger {
+        background: #991b1b;
+        color: #fee2e2;
+      }
+
+      .confirm-strip {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: #fecaca;
+      }
+
+      .confirm-strip.open {
+        display: inline-flex;
+      }
+
+      /* Pages stack */
+      .pages {
+        padding: 28px 16px 60px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+      }
+
+      .page {
+        width: 210mm;
+        height: 297mm;
+        background: #ffffff;
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      /* Editable cues */
+      [contenteditable='true'] {
+        outline: none;
+        border-radius: 4px;
+        transition: background 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      [contenteditable='true']:hover {
+        background: rgba(2, 132, 199, 0.08);
+        box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.35);
+      }
+
+      [contenteditable='true']:focus {
+        background: rgba(2, 132, 199, 0.1);
+        box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.55);
+      }
+
+      .page-cover [contenteditable='true']:hover,
+      .page-cover [contenteditable='true']:focus,
+      .contact-dark [contenteditable='true']:hover,
+      .contact-dark [contenteditable='true']:focus {
+        background: rgba(56, 189, 248, 0.14);
+        box-shadow: 0 0 0 1.5px rgba(56, 189, 248, 0.6);
+      }
+
+      /* Shared page chrome */
+      .page-inner {
+        flex: 1;
+        padding: 18mm 18mm 14mm;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .section-eyebrow {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 6px;
+      }
+
+      .section-title {
+        font-size: 28px;
+        font-weight: 800;
+        color: var(--ink);
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+      }
+
+      .section-lead {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: var(--ink-soft);
+        line-height: 1.6;
+        max-width: 160mm;
+      }
+
+      .page-footer {
+        padding: 12px 18mm 14mm;
+        border-top: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 9.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+      }
+
+      /* PAGE 1 — COVER */
+      .page-cover {
+        background: radial-gradient(circle at 88% 12%, #0e3a6e 0%, #071326 48%, #040b18 100%);
+        color: #f8fafc;
+      }
+
+      .cover-grid-lines {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+        background-size: 26mm 26mm;
+        pointer-events: none;
+      }
+
+      .cover-accent-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 8mm;
+        height: 100%;
+        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #0e3a6e 100%);
+      }
+
+      .cover-content {
+        position: relative;
+        z-index: 1;
+        flex: 1;
+        padding: 24mm 20mm 18mm 26mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .cover-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #7dd3fc;
+        font-weight: 700;
+      }
+
+      .cover-year {
+        padding: 5px 12px;
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        border-radius: 999px;
+        color: #e0f2fe;
+        letter-spacing: 0.12em;
+      }
+
+      .cover-hero {
+        margin: auto 0;
+      }
+
+      .cover-tag {
+        display: inline-block;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #38bdf8;
+        margin-bottom: 14px;
+      }
+
+      .cover-title {
+        font-size: 48px;
+        line-height: 1.04;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        max-width: 150mm;
+      }
+
+      .cover-name-box {
+        margin-top: 26px;
+        padding-top: 18px;
+        border-top: 1px solid rgba(148, 163, 184, 0.35);
+        max-width: 138mm;
+      }
+
+      .cover-name-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: #94a3b8;
+        margin-bottom: 4px;
+      }
+
+      .cover-name {
+        font-family: 'Poppins', sans-serif;
+        font-size: 24px;
+        font-weight: 700;
+        color: #7dd3fc;
+      }
+
+      .cover-subtitle {
+        margin: 14px 0 0;
+        font-size: 15px;
+        line-height: 1.65;
+        color: #cbd5e1;
+        max-width: 135mm;
+      }
+
+      .cover-bottom {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        padding-top: 18px;
+        border-top: 1px solid rgba(56, 189, 248, 0.28);
+      }
+
+      .cover-meta-label {
+        font-size: 9.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #7dd3fc;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+
+      .cover-meta-val {
+        font-size: 12.5px;
+        color: #f1f5f9;
+        font-weight: 500;
+        word-break: break-word;
+      }
+
+      /* PAGE 2 — PROFILE & PROCESS */
+      .profile-grid {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: 1.25fr 0.75fr;
+        gap: 18px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 20px;
+      }
+
+      .card-accent {
+        background: #f0f9ff;
+        border-color: #bae6fd;
+      }
+
+      .card h3 {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink);
+        margin-bottom: 8px;
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.68;
+        color: var(--ink-soft);
+      }
+
+      .stat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .stat-item {
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(2, 132, 199, 0.18);
+      }
+
+      .stat-item:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+      }
+
+      .stat-big {
+        font-family: 'Poppins', sans-serif;
+        font-size: 20px;
+        font-weight: 800;
+        color: var(--accent);
+        line-height: 1.15;
+      }
+
+      .stat-label {
+        font-size: 11.5px;
+        color: var(--ink-soft);
+        margin-top: 2px;
+      }
+
+      .section-divider {
+        margin: 26px 0 18px;
+        border-top: 1px solid var(--line);
+      }
+
+      .steps-grid {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .step-card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 18px;
+        background: #ffffff;
+      }
+
+      .step-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--navy);
+        color: #7dd3fc;
+        font-family: 'Poppins', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 10px;
+      }
+
+      .step-card h3 {
+        font-size: 13.5px;
+        font-weight: 700;
+        margin-bottom: 6px;
+        color: var(--ink);
+      }
+
+      .step-card p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.58;
+        color: var(--ink-soft);
+      }
+
+      .goals-box {
+        margin-top: auto;
+        padding: 16px 18px;
+        border-left: 4px solid var(--accent);
+        background: var(--surface);
+        border-radius: 0 10px 10px 0;
+      }
+
+      .goals-box h3 {
+        font-size: 12.5px;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+
+      .goals-box p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--ink-soft);
+      }
+
+      /* PAGE 3 — SERVICES & TECH */
+      .services-stack {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .service-row {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 18px;
+        display: grid;
+        grid-template-columns: 44px 1fr auto;
+        gap: 14px;
+        align-items: start;
+        background: #ffffff;
+      }
+
+      .service-badge {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: #e0f2fe;
+        color: var(--accent);
+        font-family: 'Poppins', sans-serif;
+        font-weight: 800;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .service-row h3 {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+
+      .service-row p {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--ink-soft);
+      }
+
+      .service-tag {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--accent);
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 999px;
+        padding: 4px 10px;
+        white-space: nowrap;
+      }
+
+      .tech-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 14px;
+        font-size: 12px;
+      }
+
+      .tech-table th {
+        text-align: left;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+        background: var(--surface);
+        padding: 9px 12px;
+        border-bottom: 1.5px solid #cbd5e1;
+      }
+
+      .tech-table td {
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--line);
+        color: var(--ink-soft);
+        vertical-align: top;
+      }
+
+      .tech-table td:first-child {
+        font-weight: 700;
+        color: var(--ink);
+        width: 38%;
+      }
+
+      /* PAGE 4 — CASE STUDY: DANIELS TOYS */
+      .project-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        padding-bottom: 14px;
+        border-bottom: 2px solid var(--ink);
+      }
+
+      .project-meta-chip {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #ffffff;
+        background: var(--navy);
+        padding: 6px 12px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+
+      .mockups-stage {
+        margin-top: 16px;
+        background: linear-gradient(135deg, #071326 0%, #0f2952 100%);
+        border-radius: 14px;
+        padding: 18px 18px 16px;
+        display: grid;
+        grid-template-columns: 1.85fr 0.75fr;
+        gap: 16px;
+        align-items: end;
+      }
+
+      .device-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .laptop-frame {
+        width: 100%;
+        background: #020617;
+        border: 2px solid #334155;
+        border-radius: 10px 10px 4px 4px;
+        padding: 6px 6px 8px;
+      }
+
+      .laptop-screen {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #071326;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .laptop-base {
+        width: 106%;
+        height: 8px;
+        background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+        border-radius: 0 0 8px 8px;
+      }
+
+      .phone-frame {
+        width: 100%;
+        max-width: 132px;
+        background: #020617;
+        border: 2px solid #475569;
+        border-radius: 18px;
+        padding: 8px 5px;
+      }
+
+      .phone-screen {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 9 / 17.5;
+        background: #0b224f;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .upload-slot {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 10px;
+        cursor: pointer;
+        color: #93c5fd;
+        font-size: 10.5px;
+        gap: 6px;
+        border: 1.5px dashed rgba(125, 211, 252, 0.45);
+        background: rgba(15, 37, 71, 0.7);
+      }
+
+      .upload-slot:hover {
+        background: rgba(2, 132, 199, 0.28);
+        color: #ffffff;
+      }
+
+      .upload-slot strong {
+        font-size: 11px;
+        color: #e0f2fe;
+      }
+
+      .slot-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        object-position: center;
+        background: #071326;
+        display: block;
+      }
+
+      .slot-img-cover {
+        object-fit: cover;
+        object-position: top center;
+      }
+
+      .slot-clear,
+      .slot-fit-btn {
+        position: absolute;
+        top: 6px;
+        border: 0;
+        border-radius: 6px;
+        background: rgba(15, 23, 42, 0.88);
+        font-size: 10px;
+        font-weight: 700;
+        padding: 3px 7px;
+        cursor: pointer;
+      }
+
+      .slot-clear {
+        right: 6px;
+        color: #fecaca;
+      }
+
+      .slot-fit-btn {
+        left: 6px;
+        color: #7dd3fc;
+      }
+
+      .device-caption {
+        margin-top: 6px;
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #94a3b8;
+      }
+
+      .case-grid {
+        margin-top: 16px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .case-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+
+      .case-card h4 {
+        margin: 0 0 5px;
+        font-family: 'Poppins', sans-serif;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .case-card p,
+      .case-card li {
+        margin: 0;
+        font-size: 11.5px;
+        line-height: 1.5;
+        color: var(--ink-soft);
+      }
+
+      .case-features {
+        margin: 14px 0 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 13px 16px;
+      }
+
+      .case-features h4 {
+        margin: 0 0 8px;
+        font-family: 'Poppins', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .case-features ul {
+        margin: 0;
+        padding-left: 16px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 16px;
+      }
+
+      .case-features li {
+        font-size: 11.3px;
+        line-height: 1.45;
+        color: var(--ink-soft);
+      }
+
+      .project-link-bar {
+        margin-top: auto;
+        padding: 12px 14px;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .project-link-bar a {
+        color: var(--accent);
+        font-weight: 700;
+        font-size: 13px;
+        text-decoration: none;
+        word-break: break-all;
+      }
+
+      .qr-box {
+        position: relative;
+        width: 72px;
+        height: 72px;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        overflow: hidden;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        text-align: center;
+        font-size: 9px;
+        color: var(--ink-muted);
+        padding: 4px;
+      }
+
+      .qr-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+
+      /* PAGE 5 — CONTACT */
+      .contact-dark {
+        margin-top: 22px;
+        background: linear-gradient(135deg, #071326 0%, #0d2b57 100%);
+        color: #f8fafc;
+        border-radius: 16px;
+        padding: 26px 24px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 20px;
+        align-items: center;
+      }
+
+      .contact-dark h3 {
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffffff;
+        line-height: 1.2;
+      }
+
+      .contact-dark p {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: #cbd5e1;
+        line-height: 1.6;
+      }
+
+      .contact-list {
+        margin-top: 22px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .contact-row {
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+
+      .contact-row:last-child {
+        border-bottom: 0;
+      }
+
+      .contact-label {
+        background: var(--surface);
+        padding: 13px 16px;
+        font-weight: 700;
+        color: var(--ink);
+        font-size: 12px;
+      }
+
+      .contact-value {
+        padding: 13px 16px;
+        color: var(--ink-soft);
+      }
+
+      .availability-grid {
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+
+      .signoff {
+        margin-top: auto;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .signoff-title {
+        font-family: 'Poppins', sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .signoff-sub {
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        margin-top: 3px;
+      }
+
+      .hidden-input {
+        display: none;
+      }
+
+      /* Responsive preview on mobile screens */
+      @media screen and (max-width: 860px) {
+        .pages {
+          padding: 14px 8px 40px;
+          gap: 18px;
+        }
+        .page {
+          width: 100%;
+          height: auto;
+          min-height: 520px;
+        }
+        .page-inner,
+        .cover-content {
+          padding: 24px 20px;
+        }
+        .cover-title {
+          font-size: 32px;
+        }
+        .cover-bottom,
+        .profile-grid,
+        .steps-grid,
+        .mockups-stage,
+        .case-grid,
+        .availability-grid,
+        .contact-dark,
+        .contact-row {
+          grid-template-columns: 1fr;
+        }
+        .case-features ul {
+          grid-template-columns: 1fr;
+        }
+        .service-row {
+          grid-template-columns: 40px 1fr;
+        }
+        .service-tag {
+          grid-column: 1 / -1;
+          justify-self: start;
+        }
+      }
+
+      /* Print / Save as PDF — exact A4 pages, zero editor UI */
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      @media print {
+        html,
+        body {
+          background: #ffffff;
+          margin: 0;
+          padding: 0;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+        .toolbar,
+        .slot-clear,
+        .slot-fit-btn,
+        .print-hide {
+          display: none !important;
+        }
+        .pages {
+          padding: 0;
+          margin: 0;
+          gap: 0;
+          display: block;
+        }
+        .page {
+          width: 210mm;
+          height: 297mm;
+          box-shadow: none;
+          margin: 0;
+          page-break-after: always;
+          break-after: page;
+        }
+        .page:last-child {
+          page-break-after: auto;
+          break-after: auto;
+        }
+        [contenteditable='true']:hover,
+        [contenteditable='true']:focus {
+          background: transparent !important;
+          box-shadow: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="toolbar-info">
+        <div class="toolbar-title">Portafolio editable A4 · 5 páginas</div>
+        <div class="toolbar-sub">
+          Haz clic en cualquier texto para editarlo y en los recuadros para subir tus capturas.
+          <span class="toolbar-warn">No pongas cédula, dirección exacta ni datos bancarios.</span>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <span class="save-status" id="saveStatus">Listo para editar</span>
+        <button type="button" class="btn btn-ghost" id="resetTriggerBtn">Reiniciar</button>
+        <span class="confirm-strip" id="resetConfirm">
+          <span>¿Borrar cambios?</span>
+          <button type="button" class="btn btn-danger" id="resetYesBtn">Sí</button>
+          <button type="button" class="btn btn-ghost" id="resetNoBtn">No</button>
+        </span>
+        <button type="button" class="btn btn-primary" id="printBtn">
+          Guardar como PDF / Imprimir
+        </button>
+      </div>
+    </header>
+
+    <main class="pages" id="pagesRoot">
+      <!-- PAGE 1: COVER -->
+      <section class="page page-cover">
+        <div class="cover-grid-lines"></div>
+        <div class="cover-accent-bar"></div>
+        <div class="cover-content">
+          <div class="cover-top">
+            <span contenteditable="true" data-field="cover_kicker">Portafolio profesional</span>
+            <span class="cover-year" contenteditable="true" data-field="cover_year">2026</span>
+          </div>
+
+          <div class="cover-hero">
+            <span class="cover-tag" contenteditable="true" data-field="cover_tag">
+              Diseño &amp; Desarrollo Web · Ecuador
+            </span>
+            <h1 class="cover-title" contenteditable="true" data-field="cover_title">
+              Páginas web y tiendas online listas para vender
+            </h1>
+
+            <div class="cover-name-box">
+              <div class="cover-name-label">Desarrollado por</div>
+              <div class="cover-name" contenteditable="true" data-field="author_name">
+                [Tu Nombre o Estudio]
+              </div>
+            </div>
+
+            <p class="cover-subtitle" contenteditable="true" data-field="cover_subtitle">
+              Construyo sitios modernos, rápidos y adaptados a celular, tablet y computadora para
+              negocios y emprendimientos en Ecuador.
+            </p>
+          </div>
+
+          <div class="cover-bottom">
+            <div>
+              <div class="cover-meta-label">WhatsApp</div>
+              <div class="cover-meta-val" contenteditable="true" data-field="cover_phone">
+                [Tu WhatsApp de trabajo]
+              </div>
+            </div>
+            <div>
+              <div class="cover-meta-label">Correo electrónico</div>
+              <div class="cover-meta-val" contenteditable="true" data-field="cover_email">
+                [Tu correo de trabajo]
+              </div>
+            </div>
+            <div>
+              <div class="cover-meta-label">Ubicación</div>
+              <div class="cover-meta-val" contenteditable="true" data-field="cover_city">
+                [Ciudad, Ecuador]
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGE 2: ABOUT & PROCESS -->
+      <section class="page">
+        <div class="page-inner">
+          <div class="section-eyebrow">01 / Perfil</div>
+          <h2 class="section-title">Sobre mí</h2>
+          <p class="section-lead" contenteditable="true" data-field="about_lead">
+            Ayudo a negocios a tener presencia real en internet con páginas claras, rápidas y
+            fáciles de administrar desde cualquier dispositivo.
+          </p>
+
+          <div class="profile-grid">
+            <div class="card">
+              <h3>Presentación profesional</h3>
+              <p contenteditable="true" data-field="about_bio">
+                Soy [Tu Nombre], desarrollador web enfocado en crear catálogos digitales, páginas
+                de presentación y tiendas online completas para emprendimientos en Ecuador. Me
+                aseguro de que cada proyecto sea seguro, se vea profesional en celular y esté listo
+                para recibir clientes reales.
+              </p>
+            </div>
+            <div class="card card-accent">
+              <div class="stat-list">
+                <div class="stat-item">
+                  <div class="stat-big" contenteditable="true" data-field="stat_1_big">100%</div>
+                  <div class="stat-label" contenteditable="true" data-field="stat_1_label">
+                    Adaptable a celular, tablet y PC
+                  </div>
+                </div>
+                <div class="stat-item">
+                  <div class="stat-big" contenteditable="true" data-field="stat_2_big">USD</div>
+                  <div class="stat-label" contenteditable="true" data-field="stat_2_label">
+                    Enfocado en pagos y envíos de Ecuador
+                  </div>
+                </div>
+                <div class="stat-item">
+                  <div class="stat-big" contenteditable="true" data-field="stat_3_big">Remoto</div>
+                  <div class="stat-label" contenteditable="true" data-field="stat_3_label">
+                    Atención en todo el país
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <div class="section-eyebrow">Metodología</div>
+          <h2 class="section-title" style="font-size: 22px">Cómo trabajo en 4 pasos</h2>
+
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num">01</div>
+              <h3>Idea y objetivo</h3>
+              <p contenteditable="true" data-field="step_1_text">
+                Conversamos sobre tu negocio, qué productos o servicios vendes, tus colores y lo
+                que necesitas mostrar a tus clientes.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">02</div>
+              <h3>Diseño y desarrollo</h3>
+              <p contenteditable="true" data-field="step_2_text">
+                Construyo la página y te comparto avances reales para que la pruebes directamente
+                desde tu celular y computadora.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">03</div>
+              <h3>Pruebas y ajustes</h3>
+              <p contenteditable="true" data-field="step_3_text">
+                Revisamos juntos precios, textos, formularios, envíos y métodos de pago antes de
+                publicar oficialmente.
+              </p>
+            </div>
+            <div class="step-card">
+              <div class="step-num">04</div>
+              <h3>Entrega en vivo</h3>
+              <p contenteditable="true" data-field="step_4_text">
+                Publicamos tu página con enlace seguro y te explico de forma sencilla cómo editar
+                productos y revisar pedidos.
+              </p>
+            </div>
+          </div>
+
+          <div class="goals-box">
+            <h3>Enfoque y objetivo</h3>
+            <p contenteditable="true" data-field="about_goals">
+              Cada proyecto busca ahorrarle tiempo al dueño del negocio y darle al comprador una
+              experiencia clara, confiable y rápida — sin complicaciones técnicas.
+            </p>
+          </div>
+        </div>
+        <footer class="page-footer">
+          <span>Portafolio profesional</span>
+          <span>02</span>
+        </footer>
+      </section>
+
+      <!-- PAGE 3: SERVICES & TECHNOLOGIES -->
+      <section class="page">
+        <div class="page-inner">
+          <div class="section-eyebrow">02 / Servicios</div>
+          <h2 class="section-title">Qué puedo hacer por tu negocio</h2>
+          <p class="section-lead">
+            Soluciones prácticas adaptadas al tamaño y etapa de cada emprendimiento.
+          </p>
+
+          <div class="services-stack">
+            <div class="service-row">
+              <div class="service-badge">01</div>
+              <div>
+                <h3 contenteditable="true" data-field="srv_1_title">
+                  Página de presentación profesional
+                </h3>
+                <p contenteditable="true" data-field="srv_1_desc">
+                  Ideal para negocios y servicios locales. Incluye portada moderna, presentación,
+                  servicios, ubicación, redes sociales y botón directo a WhatsApp.
+                </p>
+              </div>
+              <span class="service-tag" contenteditable="true" data-field="srv_1_tag">
+                Negocios locales
+              </span>
+            </div>
+
+            <div class="service-row">
+              <div class="service-badge">02</div>
+              <div>
+                <h3 contenteditable="true" data-field="srv_2_title">Catálogo digital interactivo</h3>
+                <p contenteditable="true" data-field="srv_2_desc">
+                  Muestra tus productos con fotos, precios en USD, categorías, buscador y detalle
+                  individual para que tus clientes consulten o reserven rápido.
+                </p>
+              </div>
+              <span class="service-tag" contenteditable="true" data-field="srv_2_tag">
+                Con buscador
+              </span>
+            </div>
+
+            <div class="service-row">
+              <div class="service-badge">03</div>
+              <div>
+                <h3 contenteditable="true" data-field="srv_3_title">Tienda online completa</h3>
+                <p contenteditable="true" data-field="srv_3_desc">
+                  Carrito de compras, cálculo de envíos por regiones de Ecuador, pagos digitales
+                  (Deuna!, transferencias de bancos y cooperativas, PayPhone, PayPal), Términos y
+                  Condiciones, e historial de pedidos.
+                </p>
+              </div>
+              <span class="service-tag" contenteditable="true" data-field="srv_3_tag">
+                E-commerce
+              </span>
+            </div>
+
+            <div class="service-row">
+              <div class="service-badge">04</div>
+              <div>
+                <h3 contenteditable="true" data-field="srv_4_title">
+                  Panel de administración y soporte
+                </h3>
+                <p contenteditable="true" data-field="srv_4_desc">
+                  Área privada para actualizar productos, stock, precios, cuentas bancarias y
+                  revisar pedidos y comprobantes sin tocar código.
+                </p>
+              </div>
+              <span class="service-tag" contenteditable="true" data-field="srv_4_tag">
+                Autogestionable
+              </span>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <div class="section-eyebrow">03 / Competencias</div>
+          <h2 class="section-title" style="font-size: 22px">Herramientas y tecnologías</h2>
+
+          <table class="tech-table">
+            <thead>
+              <tr>
+                <th>Tecnología / Plataforma</th>
+                <th>Uso en proyectos reales</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td contenteditable="true" data-field="tech_1_name">React + TypeScript</td>
+                <td contenteditable="true" data-field="tech_1_desc">
+                  Interfaces rápidas, organizadas y confiables con componentes reutilizables.
+                </td>
+              </tr>
+              <tr>
+                <td contenteditable="true" data-field="tech_2_name">Tailwind CSS + Vite</td>
+                <td contenteditable="true" data-field="tech_2_desc">
+                  Diseño moderno adaptable a celular, tablet y computadora con carga veloz.
+                </td>
+              </tr>
+              <tr>
+                <td contenteditable="true" data-field="tech_3_name">Firebase (Firestore y Auth)</td>
+                <td contenteditable="true" data-field="tech_3_desc">
+                  Base de datos en tiempo real, cuentas verificadas y reglas de seguridad.
+                </td>
+              </tr>
+              <tr>
+                <td contenteditable="true" data-field="tech_4_name">GitHub + Vercel</td>
+                <td contenteditable="true" data-field="tech_4_desc">
+                  Control de versiones y publicación en línea con conexión segura HTTPS.
+                </td>
+              </tr>
+              <tr>
+                <td contenteditable="true" data-field="tech_5_name">Pagos digitales (Ecuador)</td>
+                <td contenteditable="true" data-field="tech_5_desc">
+                  Flujos para Deuna!, transferencias multibanco, PayPhone, PayPal y comprobantes.
+                </td>
+              </tr>
+              <tr>
+                <td contenteditable="true" data-field="tech_6_name">Canva / Diseño visual</td>
+                <td contenteditable="true" data-field="tech_6_desc">
+                  Preparación de banners, presentaciones, códigos QR y material para redes.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <footer class="page-footer">
+          <span>Portafolio profesional</span>
+          <span>03</span>
+        </footer>
+      </section>
+
+      <!-- PAGE 4: FEATURED CASE STUDY — DANIELS TOYS -->
+      <section class="page">
+        <div class="page-inner">
+          <div class="section-eyebrow">04 / Proyecto destacado</div>
+          <div class="project-header">
+            <div>
+              <h2 class="section-title" contenteditable="true" data-field="proj_title">
+                Daniels Toys
+              </h2>
+              <p class="section-lead" style="margin-top: 4px" contenteditable="true" data-field="proj_sub">
+                Tienda online de figuras coleccionables de anime en Ecuador (USD).
+              </p>
+            </div>
+            <span class="project-meta-chip" contenteditable="true" data-field="proj_badge">
+              Primer proyecto real
+            </span>
+          </div>
+
+          <!-- Device Mockups with Click-to-Upload -->
+          <div class="mockups-stage">
+            <div class="device-wrap">
+              <div class="laptop-frame">
+                <div class="laptop-screen" id="laptopSlotContainer">
+                  <div class="upload-slot" data-upload="laptop">
+                    <strong>Clic para subir captura PC</strong>
+                    <span>Pantalla principal o catálogo de Daniels Toys</span>
+                  </div>
+                </div>
+              </div>
+              <div class="laptop-base"></div>
+              <span class="device-caption">Vista computadora</span>
+            </div>
+
+            <div class="device-wrap">
+              <div class="phone-frame">
+                <div class="phone-screen" id="phoneSlotContainer">
+                  <div class="upload-slot" data-upload="phone">
+                    <strong>Captura celular</strong>
+                    <span>Clic para subir</span>
+                  </div>
+                </div>
+              </div>
+              <span class="device-caption">Vista móvil</span>
+            </div>
+          </div>
+
+          <div class="case-grid">
+            <div class="case-card">
+              <h4>Objetivo / necesidad</h4>
+              <p contenteditable="true" data-field="proj_goal">
+                Permitir que el cliente venda figuras de anime en todo Ecuador desde una tienda
+                propia, rápida y clara en celular, tablet y computadora.
+              </p>
+            </div>
+            <div class="case-card">
+              <h4>Resultado para el negocio</h4>
+              <p contenteditable="true" data-field="proj_result">
+                Tienda publicada en vivo con catálogo administrable, pagos en USD, seguimiento de
+                pedidos y panel protegido para el dueño.
+              </p>
+            </div>
+          </div>
+
+          <div class="case-features">
+            <h4>Funciones principales implementadas</h4>
+            <ul>
+              <li contenteditable="true" data-field="feat_1">
+                Catálogo con búsqueda, filtros y ficha detallada de cada figura.
+              </li>
+              <li contenteditable="true" data-field="feat_2">
+                Carrito de compras y envío calculado por regiones de Ecuador.
+              </li>
+              <li contenteditable="true" data-field="feat_3">
+                Pagos digitales: Deuna! (QR), PayPhone, PayPal y múltiples bancos.
+              </li>
+              <li contenteditable="true" data-field="feat_4">
+                Banco Guayaquil, Pichincha, Produbanco, cooperativas e interbancarias.
+              </li>
+              <li contenteditable="true" data-field="feat_5">
+                Aviso de guardar comprobante + aceptación de Términos y Condiciones.
+              </li>
+              <li contenteditable="true" data-field="feat_6">
+                Panel admin, alertas de pedidos y consola de seguridad protegida.
+              </li>
+            </ul>
+          </div>
+
+          <div class="project-link-bar">
+            <div style="min-width: 0">
+              <div
+                style="
+                  font-size: 9.5px;
+                  font-weight: 700;
+                  letter-spacing: 0.14em;
+                  text-transform: uppercase;
+                  color: #0369a1;
+                  margin-bottom: 3px;
+                "
+              >
+                Enlace en vivo del proyecto
+              </div>
+              <a
+                href="https://daniels-toys.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                contenteditable="true"
+                data-field="proj_url"
+              >
+                https://daniels-toys.vercel.app
+              </a>
+              <div style="font-size: 10.5px; color: #475569; margin-top: 4px">
+                Escanea el QR o abre el enlace para probar la tienda real.
+              </div>
+            </div>
+            <div class="qr-box" id="projectQrContainer" data-upload="projectQr" title="Subir imagen QR">
+              <span>Clic para<br />subir QR</span>
+            </div>
+          </div>
+        </div>
+        <footer class="page-footer">
+          <span>Portafolio profesional</span>
+          <span>04</span>
+        </footer>
+      </section>
+
+      <!-- PAGE 5: CONTACT -->
+      <section class="page">
+        <div class="page-inner">
+          <div class="section-eyebrow">05 / Contacto</div>
+          <h2 class="section-title">Información de contacto</h2>
+          <p class="section-lead">
+            ¿Quieres una página web o tienda online para tu negocio? Escríbeme y revisamos tu idea
+            sin compromiso.
+          </p>
+
+          <div class="contact-dark">
+            <div>
+              <h3 contenteditable="true" data-field="cta_title">¿Empezamos tu proyecto?</h3>
+              <p contenteditable="true" data-field="cta_sub">
+                Cuéntame qué vendes y te preparo una propuesta clara con funciones, tiempos de
+                entrega y presupuesto.
+              </p>
+            </div>
+            <div class="qr-box" id="contactQrContainer" data-upload="contactQr" style="width: 84px; height: 84px" title="Subir QR de WhatsApp o portafolio">
+              <span>QR WhatsApp<br />(opcional)</span>
+            </div>
+          </div>
+
+          <div class="contact-list">
+            <div class="contact-row">
+              <div class="contact-label">Correo electrónico</div>
+              <div class="contact-value" contenteditable="true" data-field="contact_email">
+                [Tu correo de trabajo]
+              </div>
+            </div>
+            <div class="contact-row">
+              <div class="contact-label">WhatsApp / Teléfono</div>
+              <div class="contact-value" contenteditable="true" data-field="contact_phone">
+                [Tu WhatsApp de trabajo]
+              </div>
+            </div>
+            <div class="contact-row">
+              <div class="contact-label">Portafolio / Demo</div>
+              <div class="contact-value" contenteditable="true" data-field="contact_web">
+                https://daniels-toys.vercel.app
+              </div>
+            </div>
+            <div class="contact-row">
+              <div class="contact-label">Redes sociales</div>
+              <div class="contact-value" contenteditable="true" data-field="contact_social">
+                [Instagram / TikTok / GitHub de trabajo]
+              </div>
+            </div>
+            <div class="contact-row">
+              <div class="contact-label">Ubicación</div>
+              <div class="contact-value" contenteditable="true" data-field="contact_city">
+                [Ciudad, Ecuador]
+              </div>
+            </div>
+          </div>
+
+          <div class="availability-grid">
+            <div class="card">
+              <h3>Disponibilidad y modalidad</h3>
+              <p contenteditable="true" data-field="contact_avail">
+                Trabajo 100% remoto para todo Ecuador. Atención por WhatsApp y correo en horario
+                acordado para avanzar rápido con cada proyecto.
+              </p>
+            </div>
+            <div class="card card-accent">
+              <h3>Información adicional</h3>
+              <p contenteditable="true" data-field="contact_notes">
+                Presupuesto según el tipo y tamaño de la página. Todos los proyectos se entregan
+                probados en celular, tablet y computadora.
+              </p>
+            </div>
+          </div>
+
+          <div class="signoff">
+            <div>
+              <div class="signoff-title">Gracias por revisar mi portafolio.</div>
+              <div class="signoff-sub">
+                Quedo disponible para conversar sobre tu próximo proyecto web.
+              </div>
+            </div>
+            <div style="text-align: right; font-size: 11px; color: #64748b">
+              <div style="font-weight: 700; color: #0f172a" contenteditable="true" data-field="footer_author">
+                [Tu Nombre o Estudio]
+              </div>
+              <div contenteditable="true" data-field="footer_city">[Ciudad, Ecuador]</div>
+            </div>
+          </div>
+        </div>
+        <footer class="page-footer">
+          <span>Portafolio profesional</span>
+          <span>05</span>
+        </footer>
+      </section>
+    </main>
+
+    <input type="file" id="imageFileInput" class="hidden-input" accept="image/png,image/jpeg,image/webp" />
+
+    <script>
+      (function () {
+        var STORAGE_KEY = 'mi_portafolio_web_v1';
+        var IMG_STORAGE_KEY = 'mi_portafolio_web_imgs_v1';
+
+        var saveStatus = document.getElementById('saveStatus');
+        var fileInput = document.getElementById('imageFileInput');
+        var activeUploadKey = null;
+
+        var SLOT_CONFIG = {
+          laptop: {
+            containerId: 'laptopSlotContainer',
+            title: 'Clic para subir captura PC',
+            sub: 'Pantalla principal o catálogo de Daniels Toys',
+          },
+          phone: {
+            containerId: 'phoneSlotContainer',
+            title: 'Captura celular',
+            sub: 'Clic para subir',
+          },
+          projectQr: {
+            containerId: 'projectQrContainer',
+            placeholder: 'Clic para\nsubir QR',
+            isQr: true,
+          },
+          contactQr: {
+            containerId: 'contactQrContainer',
+            placeholder: 'QR WhatsApp\n(opcional)',
+            isQr: true,
+          },
+        };
+
+        var defaults = {};
+        var fieldNodes = document.querySelectorAll('[data-field]');
+        fieldNodes.forEach(function (el) {
+          defaults[el.getAttribute('data-field')] = el.textContent.trim();
+        });
+
+        function readJson(key) {
+          try {
+            var raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : {};
+          } catch (e) {
+            return {};
+          }
+        }
+
+        function writeJson(key, obj) {
+          try {
+            localStorage.setItem(key, JSON.stringify(obj));
+            if (saveStatus) saveStatus.textContent = 'Guardado automáticamente';
+          } catch (e) {
+            if (saveStatus) saveStatus.textContent = 'Sin espacio local (usa imágenes más livianas)';
+          }
+        }
+
+        // Restore text fields safely via textContent
+        var savedText = readJson(STORAGE_KEY);
+        fieldNodes.forEach(function (el) {
+          var key = el.getAttribute('data-field');
+          if (typeof savedText[key] === 'string') {
+            el.textContent = savedText[key];
+          }
+          el.addEventListener('input', function () {
+            var current = readJson(STORAGE_KEY);
+            current[key] = el.textContent;
+            writeJson(STORAGE_KEY, current);
+          });
+        });
+
+        // Keep project link href synced safely if edited
+        var projUrlEl = document.querySelector('[data-field="proj_url"]');
+        if (projUrlEl) {
+          function syncProjHref() {
+            var val = (projUrlEl.textContent || '').trim();
+            if (/^https:\/\//i.test(val)) {
+              projUrlEl.setAttribute('href', val);
+            }
+          }
+          syncProjHref();
+          projUrlEl.addEventListener('input', syncProjHref);
+        }
+
+        function renderSlot(slotKey, dataUrl) {
+          var cfg = SLOT_CONFIG[slotKey];
+          if (!cfg) return;
+          var container = document.getElementById(cfg.containerId);
+          if (!container) return;
+
+          while (container.firstChild) {
+            container.removeChild(container.firstChild);
+          }
+
+          if (dataUrl && typeof dataUrl === 'string' && dataUrl.indexOf('data:image/') === 0) {
+            var fitKey = slotKey + '_fit';
+            var fitState = readJson(STORAGE_KEY);
+            var isCover = fitState[fitKey] === 'cover';
+
+            var img = document.createElement('img');
+            img.src = dataUrl;
+            img.alt = 'Vista previa ' + slotKey;
+            img.className = cfg.isQr
+              ? ''
+              : isCover
+                ? 'slot-img slot-img-cover'
+                : 'slot-img';
+            img.addEventListener('click', function () {
+              openPicker(slotKey);
+            });
+            container.appendChild(img);
+
+            if (!cfg.isQr) {
+              var fitBtn = document.createElement('button');
+              fitBtn.type = 'button';
+              fitBtn.className = 'slot-fit-btn';
+              fitBtn.textContent = isCover ? 'Ajustar todo' : 'Llenar marco';
+              fitBtn.title = 'Cambiar entre ver la imagen completa o llenar el marco';
+              fitBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                var curr = readJson(STORAGE_KEY);
+                curr[fitKey] = curr[fitKey] === 'cover' ? 'contain' : 'cover';
+                writeJson(STORAGE_KEY, curr);
+                renderSlot(slotKey, dataUrl);
+              });
+              container.appendChild(fitBtn);
+            }
+
+            var clearBtn = document.createElement('button');
+            clearBtn.type = 'button';
+            clearBtn.className = 'slot-clear';
+            clearBtn.textContent = 'Quitar';
+            clearBtn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              var imgs = readJson(IMG_STORAGE_KEY);
+              delete imgs[slotKey];
+              writeJson(IMG_STORAGE_KEY, imgs);
+              renderSlot(slotKey, null);
+            });
+            container.appendChild(clearBtn);
+            return;
+          }
+
+          if (cfg.isQr) {
+            var span = document.createElement('span');
+            span.textContent = cfg.placeholder;
+            span.style.whiteSpace = 'pre-line';
+            container.appendChild(span);
+            container.onclick = function () {
+              openPicker(slotKey);
+            };
+          } else {
+            var placeholder = document.createElement('div');
+            placeholder.className = 'upload-slot';
+            var strong = document.createElement('strong');
+            strong.textContent = cfg.title;
+            var small = document.createElement('span');
+            small.textContent = cfg.sub;
+            placeholder.appendChild(strong);
+            placeholder.appendChild(small);
+            placeholder.addEventListener('click', function () {
+              openPicker(slotKey);
+            });
+            container.appendChild(placeholder);
+          }
+        }
+
+        function openPicker(slotKey) {
+          activeUploadKey = slotKey;
+          fileInput.value = '';
+          fileInput.click();
+        }
+
+        function compressImage(file, maxSide, cb) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var img = new Image();
+            img.onload = function () {
+              var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+              var w = Math.max(1, Math.round(img.width * scale));
+              var h = Math.max(1, Math.round(img.height * scale));
+              var canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              var ctx = canvas.getContext('2d');
+              if (!ctx) return;
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              cb(canvas.toDataURL('image/jpeg', 0.85));
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        }
+
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file || !activeUploadKey) return;
+          var key = activeUploadKey;
+          var maxSide = SLOT_CONFIG[key] && SLOT_CONFIG[key].isQr ? 420 : 1400;
+          compressImage(file, maxSide, function (dataUrl) {
+            var imgs = readJson(IMG_STORAGE_KEY);
+            imgs[key] = dataUrl;
+            writeJson(IMG_STORAGE_KEY, imgs);
+            renderSlot(key, dataUrl);
+          });
+        });
+
+        // Restore uploaded images
+        var savedImgs = readJson(IMG_STORAGE_KEY);
+        Object.keys(SLOT_CONFIG).forEach(function (k) {
+          renderSlot(k, savedImgs[k] || null);
+        });
+
+        // Print / Save as PDF
+        var printBtn = document.getElementById('printBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', function () {
+            window.print();
+          });
+        }
+
+        // Inline reset confirmation (no window.confirm)
+        var resetTriggerBtn = document.getElementById('resetTriggerBtn');
+        var resetConfirm = document.getElementById('resetConfirm');
+        var resetYesBtn = document.getElementById('resetYesBtn');
+        var resetNoBtn = document.getElementById('resetNoBtn');
+
+        if (resetTriggerBtn && resetConfirm) {
+          resetTriggerBtn.addEventListener('click', function () {
+            resetConfirm.classList.add('open');
+          });
+        }
+        if (resetNoBtn && resetConfirm) {
+          resetNoBtn.addEventListener('click', function () {
+            resetConfirm.classList.remove('open');
+          });
+        }
+        if (resetYesBtn && resetConfirm) {
+          resetYesBtn.addEventListener('click', function () {
+            try {
+              localStorage.removeItem(STORAGE_KEY);
+              localStorage.removeItem(IMG_STORAGE_KEY);
+            } catch (e) {
+              // ignore storage errors
+            }
+            fieldNodes.forEach(function (el) {
+              var k = el.getAttribute('data-field');
+              if (defaults[k] !== undefined) el.textContent = defaults[k];
+            });
+            Object.keys(SLOT_CONFIG).forEach(function (k) {
+              renderSlot(k, null);
+            });
+            resetConfirm.classList.remove('open');
+            if (saveStatus) saveStatus.textContent = 'Plantilla restaurada';
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

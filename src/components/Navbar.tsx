@@ -48,21 +48,21 @@ export function Navbar({
   return (
     <>
       <header className="sticky top-0 z-40 h-16 bg-[#082152]/95 backdrop-blur-md border-b border-[#ff45a2]/45">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+        <div className="max-w-[var(--app-max-width,1280px)] mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 lg:gap-8">
           {/* Zone 1: Single-line Brand with top-left logo */}
           <button
             type="button"
             onClick={() => onNavigate('tienda')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group"
+            className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group"
             aria-label="Daniels Toys — Ir al inicio"
           >
             <ResilientImage
               src={BRAND_LOGO_URL}
               alt="Logo Daniels Toys"
               loading="eager"
-              className="w-10 h-10 rounded-full object-cover ring-2 ring-[#ff45a2]/80 group-hover:ring-[#5cd1ff] transition-shadow shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-[#ff45a2]/80 group-hover:ring-[#5cd1ff] transition-shadow shrink-0"
             />
-            <span className="font-display text-xl sm:text-2xl font-black tracking-tight italic whitespace-nowrap pr-1">
+            <span className="font-display text-lg sm:text-xl lg:text-2xl font-black tracking-tight italic whitespace-nowrap pr-1">
               <span className="bg-gradient-to-r from-[#ffffff] to-[#7dd8ff] bg-clip-text text-transparent">
                 Daniels{' '}
               </span>
@@ -72,10 +72,10 @@ export function Navbar({
             </span>
           </button>
 
-          {/* Zone 2: Concise single-line section links (desktop) */}
+          {/* Zone 2: Concise single-line section links (tablet & desktop) */}
           <nav
             aria-label="Navegación principal"
-            className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium"
+            className="hidden md:flex items-center gap-3 lg:gap-7 text-[13px] lg:text-sm font-medium"
           >
             {NAV_ITEMS.map((item) => {
               const isActive =
@@ -100,14 +100,14 @@ export function Navbar({
           </nav>
 
           {/* Zone 3: Developer alerts bell (admin-only) + primary cart action */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {isAdmin && onOpenAdminAlerts && (
               <button
                 type="button"
                 onClick={onOpenAdminAlerts}
                 aria-label={`Alertas de desarrolladores (${unreadAdminAlerts} sin leer)`}
                 title="Alertas de desarrolladores"
-                className="relative inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#2864c4] bg-[#0c2d6e] hover:border-[#ff45a2] hover:bg-[#144091] text-[#d4efff] hover:text-[#eef7ff] transition-colors cursor-pointer shrink-0"
+                className="relative inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[#2864c4] bg-[#0c2d6e] hover:border-[#ff45a2] hover:bg-[#144091] text-[#d4efff] hover:text-[#eef7ff] transition-colors cursor-pointer shrink-0"
               >
                 <Bell className="w-4 h-4" />
                 {unreadAdminAlerts > 0 && (
@@ -121,10 +121,10 @@ export function Navbar({
               type="button"
               onClick={onOpenCart}
               aria-label={`Abrir carrito, ${cartCount} artículos`}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#d90b74] hover:bg-[#f01c88] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] shadow-sm shadow-[#d90b74]/35"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-[#d90b74] hover:bg-[#f01c88] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] shadow-sm shadow-[#d90b74]/35"
             >
               <ShoppingBag className="w-4 h-4 shrink-0" />
-              <span>Carrito</span>
+              <span className="hidden min-[380px]:inline">Carrito</span>
               <span className="tabular-nums text-[#ffe0ef]">({cartCount})</span>
             </button>
           </div>

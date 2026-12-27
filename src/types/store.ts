@@ -13,7 +13,19 @@ export type ShippingMethod = 'estandar' | 'express' | 'recoleccion';
 
 export type ShippingZone = 'cdmx' | 'centro' | 'norte_sur' | 'extendida';
 
-export type PaymentMethod = 'contra_entrega' | 'transferencia' | 'tarjeta';
+export type PaymentMethod =
+  | 'contra_entrega'
+  | 'deuna'
+  | 'transferencia'
+  | 'payphone'
+  | 'paypal'
+  | 'tarjeta';
+
+export type OrderPaymentStatus =
+  | 'pending_payment'
+  | 'submitted'
+  | 'verified'
+  | 'rejected';
 
 export type OrderStatus =
   | 'pending'
@@ -181,6 +193,63 @@ export interface StoreSettings {
   updatedAtMs: number;
 }
 
+export interface PaymentConfig {
+  cashOnDeliveryEnabled: boolean;
+  deunaEnabled: boolean;
+  deunaHolder: string;
+  deunaPhone: string;
+  deunaLink: string;
+  deunaQrUrl: string;
+  bankTransferEnabled: boolean;
+  bankName: string;
+  bankAccountType: 'ahorros' | 'corriente';
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  bankHolderId: string;
+  bankEmail: string;
+  payphoneEnabled: boolean;
+  payphoneLink: string;
+  payphoneNote: string;
+  paypalEnabled: boolean;
+  paypalLink: string;
+  paypalNote: string;
+  cardLinkEnabled: boolean;
+  cardLinkUrl: string;
+  cardLinkLabel: string;
+  digitalInstructions: string;
+  updatedAtMs: number;
+}
+
+export interface BankAccountEntry {
+  id: string;
+  bankName: string;
+  accountType: 'ahorros' | 'corriente';
+  accountNumber: string;
+  accountHolder: string;
+  holderId: string;
+  email: string;
+  transferNote: string;
+  active: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface OrderPaymentRecord {
+  orderId: string;
+  orderCode: string;
+  userId: string;
+  method: PaymentMethod;
+  status: OrderPaymentStatus;
+  amountUsd: number;
+  referenceCode: string;
+  payerName: string;
+  receiptNote: string;
+  reviewedBy: string;
+  reviewNote: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
 export type AdminNotificationType =
   | 'order'
   | 'custom_request'
@@ -221,7 +290,9 @@ export type SecurityEventType =
   | 'console_password_rotated'
   | 'pii_revealed'
   | 'account_status_changed'
-  | 'admin_role_changed';
+  | 'admin_role_changed'
+  | 'payment_config_updated'
+  | 'payment_reviewed';
 
 export type SecuritySeverity = 'info' | 'warning' | 'critical';
 
@@ -330,4 +401,12 @@ export const BLUEPRINT_LIMITS = {
   notifRefMax: 32,
   securityDetailMax: 300,
   displayNameMax: 100,
+  paymentUrlMax: 300,
+  paymentTextMax: 120,
+  paymentInstructionsMax: 400,
+  paymentRefMax: 80,
+  paymentReviewNoteMax: 240,
+  bankAccountNumberMax: 40,
+  bankHolderIdMax: 20,
+  bankTransferNoteMax: 160,
 } as const;

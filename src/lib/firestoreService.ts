@@ -37,6 +37,7 @@ import {
   type AdminNotification,
   type AdminNotificationType,
   type AdminRecord,
+  type BankAccountEntry,
   type CartItem,
   type ConditionTag,
   type ConsoleVaultRecord,
@@ -47,7 +48,10 @@ import {
   type Franchise,
   type Order,
   type OrderItem,
+  type OrderPaymentRecord,
+  type OrderPaymentStatus,
   type OrderStatus,
+  type PaymentConfig,
   type PaymentMethod,
   type Product,
   type ProductVariant,
@@ -59,6 +63,11 @@ import {
   type ShippingZone,
   type StoreSettings,
 } from '../types/store';
+import {
+  DEFAULT_PAYMENT_CONFIG,
+  normalizePaymentHttpsUrl,
+  normalizePaymentQrUrl,
+} from './payments';
 
 function tsToMs(value: unknown): number {
   if (value instanceof Timestamp) return value.toMillis();
@@ -1679,6 +1688,541 @@ export async function saveStoreSettingsAdmin(
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public Digital Payment Config (/paymentConfig/public)
+// ---------------------------------------------------------------------------
+export async function fetchPublicPaymentConfig(): Promise<PaymentConfig> {
+  try {
+    const snap = await getDoc(doc(db, 'paymentConfig', 'public'));
+    if (!snap.exists()) return DEFAULT_PAYMENT_CONFIG;
+    const data = snap.data() as Record<string, unknown>;
+    const safeStr = (v: unknown, max: number) =>
+      typeof v === 'string' ? v.trim().slice(0, max) : '';
+    const safeHttps = (v: unknown) => {
+      const s = safeStr(v, BLUEPRINT_LIMITS.paymentUrlMax);
+      return s.startsWith('https://') ? s : '';
+    };
+    const rawQr = safeStr(data.deunaQrUrl, 500);
+    const safeQr =
+      rawQr.startsWith('https://') || /^\/fb-img\/[a-zA-Z0-9_-]+$/.test(rawQr)
+        ? rawQr
+        : '';
+
+    return {
+      cashOnDeliveryEnabled:
+        typeof data.cashOnDeliveryEnabled === 'boolean' ? data.cashOnDeliveryEnabled : true,
+      deunaEnabled: Boolean(data.deunaEnabled),
+      deunaHolder: safeStr(data.deunaHolder, BLUEPRINT_LIMITS.paymentTextMax),
+      deunaPhone: safeStr(data.deunaPhone, BLUEPRINT_LIMITS.phoneMax),
+      deunaLink: safeHttps(data.deunaLink),
+      deunaQrUrl: safeQr,
+      bankTransferEnabled:
+        typeof data.bankTransferEnabled === 'boolean' ? data.bankTransferEnabled : true,
+      bankName: safeStr(data.bankName, 80),
+      bankAccountType: data.bankAccountType === 'corriente' ? 'corriente' : 'ahorros',
+      bankAccountNumber: safeStr(data.bankAccountNumber, BLUEPRINT_LIMITS.bankAccountNumberMax),
+      bankAccountHolder: safeStr(data.bankAccountHolder, BLUEPRINT_LIMITS.paymentTextMax),
+      bankHolderId: safeStr(data.bankHolderId, BLUEPRINT_LIMITS.bankHolderIdMax),
+      bankEmail: safeStr(data.bankEmail, 200),
+      payphoneEnabled: Boolean(data.payphoneEnabled),
+      payphoneLink: safeHttps(data.payphoneLink),
+      payphoneNote:
+        safeStr(data.payphoneNote, 160) || DEFAULT_PAYMENT_CONFIG.payphoneNote,
+      paypalEnabled: Boolean(data.paypalEnabled),
+      paypalLink: safeHttps(data.paypalLink),
+      paypalNote: safeStr(data.paypalNote, 160) || DEFAULT_PAYMENT_CONFIG.paypalNote,
+      cardLinkEnabled:
+        typeof data.cardLinkEnabled === 'boolean' ? data.cardLinkEnabled : true,
+      cardLinkUrl: safeHttps(data.cardLinkUrl),
+      cardLinkLabel:
+        safeStr(data.cardLinkLabel, 80) || DEFAULT_PAYMENT_CONFIG.cardLinkLabel,
+      digitalInstructions:
+        safeStr(data.digitalInstructions, BLUEPRINT_LIMITS.paymentInstructionsMax) ||
+        DEFAULT_PAYMENT_CONFIG.digitalInstructions,
+      updatedAtMs: tsToMs(data.updatedAt),
+    };
+  } catch {
+    return DEFAULT_PAYMENT_CONFIG;
+  }
+}
+
+export async function savePaymentConfigAdmin(
+  input: Omit<PaymentConfig, 'updatedAtMs'>,
+  actorUser?: User | null,
+  activeExtraBanksCount = 0,
+): Promise<PaymentConfig> {
+  const payload = {
+    cashOnDeliveryEnabled: Boolean(input.cashOnDeliveryEnabled),
+    deunaEnabled: Boolean(input.deunaEnabled),
+    deunaHolder: clampStr(input.deunaHolder, BLUEPRINT_LIMITS.paymentTextMax),
+    deunaPhone: clampStr(input.deunaPhone, BLUEPRINT_LIMITS.phoneMax),
+    deunaLink: normalizePaymentHttpsUrl(input.deunaLink),
+    deunaQrUrl: normalizePaymentQrUrl(input.deunaQrUrl),
+    bankTransferEnabled: Boolean(input.bankTransferEnabled),
+    bankName: clampStr(input.bankName, 80),
+    bankAccountType: (input.bankAccountType === 'corriente' ? 'corriente' : 'ahorros') as
+      | 'ahorros'
+      | 'corriente',
+    bankAccountNumber: clampStr(input.bankAccountNumber, BLUEPRINT_LIMITS.bankAccountNumberMax),
+    bankAccountHolder: clampStr(input.bankAccountHolder, BLUEPRINT_LIMITS.paymentTextMax),
+    bankHolderId: clampStr(input.bankHolderId, BLUEPRINT_LIMITS.bankHolderIdMax),
+    bankEmail: clampStr(input.bankEmail, 200),
+    payphoneEnabled: Boolean(input.payphoneEnabled),
+    payphoneLink: normalizePaymentHttpsUrl(input.payphoneLink),
+    payphoneNote: clampStr(
+      input.payphoneNote || DEFAULT_PAYMENT_CONFIG.payphoneNote,
+      160,
+    ),
+    paypalEnabled: Boolean(input.paypalEnabled),
+    paypalLink: normalizePaymentHttpsUrl(input.paypalLink),
+    paypalNote: clampStr(input.paypalNote || DEFAULT_PAYMENT_CONFIG.paypalNote, 160),
+    cardLinkEnabled: Boolean(input.cardLinkEnabled),
+    cardLinkUrl: normalizePaymentHttpsUrl(input.cardLinkUrl),
+    cardLinkLabel: clampStr(
+      input.cardLinkLabel || DEFAULT_PAYMENT_CONFIG.cardLinkLabel,
+      80,
+    ),
+    digitalInstructions: clampStr(
+      input.digitalInstructions || DEFAULT_PAYMENT_CONFIG.digitalInstructions,
+      BLUEPRINT_LIMITS.paymentInstructionsMax,
+    ),
+  };
+
+  if (
+    !payload.cashOnDeliveryEnabled &&
+    !payload.deunaEnabled &&
+    !payload.bankTransferEnabled &&
+    !payload.payphoneEnabled &&
+    !payload.paypalEnabled &&
+    !payload.cardLinkEnabled
+  ) {
+    throw new Error('Activa al menos una forma de pago para que los clientes puedan completar pedidos.');
+  }
+
+  // Enforce complete details for every enabled digital payment method so checkout never has broken options
+  if (
+    payload.deunaEnabled &&
+    payload.deunaPhone.replace(/\D/g, '').length < 7 &&
+    !payload.deunaLink &&
+    !payload.deunaQrUrl
+  ) {
+    throw new Error(
+      'Para activar Deuna!, agrega al menos tu celular/ID (mín. 7 dígitos), un código QR o un enlace https://.',
+    );
+  }
+  if (payload.bankTransferEnabled) {
+    const anyPrimaryFilled = Boolean(
+      payload.bankName ||
+        payload.bankAccountNumber ||
+        payload.bankAccountHolder ||
+        payload.bankHolderId,
+    );
+    const primaryComplete = Boolean(
+      payload.bankName &&
+        payload.bankAccountNumber.replace(/\D/g, '').length >= 6 &&
+        payload.bankAccountHolder &&
+        payload.bankHolderId.replace(/\D/g, '').length >= 10,
+    );
+    if (anyPrimaryFilled && !primaryComplete) {
+      if (!payload.bankName || payload.bankAccountNumber.replace(/\D/g, '').length < 6) {
+        throw new Error(
+          'Completa el banco y el número de cuenta principal (mín. 6 dígitos), o déjalos vacíos si usarás otras cuentas.',
+        );
+      }
+      throw new Error(
+        'Completa el nombre del titular y la cédula (10 dígitos) o RUC (13 dígitos) de la cuenta principal.',
+      );
+    }
+    if (!primaryComplete && activeExtraBanksCount <= 0) {
+      throw new Error(
+        'Para activar Transferencia bancaria, completa la cuenta principal o agrega al menos un banco activo (Guayaquil, Pichincha, Produbanco, etc.).',
+      );
+    }
+  }
+  if (payload.bankEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.bankEmail)) {
+    throw new Error('El correo para comprobantes bancarios no tiene un formato válido.');
+  }
+  if (payload.payphoneEnabled && !payload.payphoneLink) {
+    throw new Error('Para activar PayPhone, pega tu enlace de cobro oficial https://.');
+  }
+  if (payload.paypalEnabled && !payload.paypalLink) {
+    throw new Error('Para activar PayPal, pega tu enlace oficial https://paypal.me/...');
+  }
+  if (payload.cardLinkEnabled && !payload.cardLinkUrl) {
+    throw new Error('Para activar Link de tarjeta, pega un enlace seguro https://.');
+  }
+
+  const path = 'paymentConfig/public';
+  try {
+    await setDoc(doc(db, 'paymentConfig', 'public'), {
+      ...payload,
+      updatedAt: serverTimestamp(),
+    });
+    const activeNames = [
+      payload.deunaEnabled ? 'Deuna!' : '',
+      payload.bankTransferEnabled ? 'Transferencia' : '',
+      payload.payphoneEnabled ? 'PayPhone' : '',
+      payload.paypalEnabled ? 'PayPal' : '',
+      payload.cardLinkEnabled ? 'Tarjeta' : '',
+      payload.cashOnDeliveryEnabled ? 'Contra entrega' : '',
+    ].filter(Boolean);
+    await logSecurityEvent(actorUser ?? null, {
+      eventType: 'payment_config_updated',
+      severity: 'warning',
+      targetUid: actorUser?.uid || '',
+      detail: `Métodos de pago guardados: ${activeNames.join(', ')}.`,
+    });
+    return { ...payload, updatedAtMs: Date.now() };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Additional Bank Accounts (/paymentConfig/public/bankAccounts/{bankId})
+// ---------------------------------------------------------------------------
+function mapBankAccountDoc(id: string, data: Record<string, unknown>): BankAccountEntry {
+  return {
+    id,
+    bankName: String(data.bankName ?? '').trim().slice(0, 80),
+    accountType: data.accountType === 'corriente' ? 'corriente' : 'ahorros',
+    accountNumber: String(data.accountNumber ?? '')
+      .trim()
+      .slice(0, BLUEPRINT_LIMITS.bankAccountNumberMax),
+    accountHolder: String(data.accountHolder ?? '')
+      .trim()
+      .slice(0, BLUEPRINT_LIMITS.paymentTextMax),
+    holderId: String(data.holderId ?? '')
+      .trim()
+      .slice(0, BLUEPRINT_LIMITS.bankHolderIdMax),
+    email: String(data.email ?? '').trim().slice(0, 200),
+    transferNote: String(data.transferNote ?? '')
+      .trim()
+      .slice(0, BLUEPRINT_LIMITS.bankTransferNoteMax),
+    active: Boolean(data.active),
+    createdAtMs: tsToMs(data.createdAt),
+    updatedAtMs: tsToMs(data.updatedAt),
+  };
+}
+
+export async function fetchPublicBankAccounts(): Promise<BankAccountEntry[]> {
+  try {
+    const q = query(collection(db, 'paymentConfig', 'public', 'bankAccounts'), limit(15));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => mapBankAccountDoc(d.id, d.data() as Record<string, unknown>))
+      .sort((a, b) => a.createdAtMs - b.createdAtMs);
+  } catch {
+    return [];
+  }
+}
+
+export interface SaveBankAccountInput {
+  id?: string;
+  bankName: string;
+  accountType: 'ahorros' | 'corriente';
+  accountNumber: string;
+  accountHolder: string;
+  holderId: string;
+  email: string;
+  transferNote: string;
+  active: boolean;
+}
+
+export async function saveBankAccountAdmin(
+  input: SaveBankAccountInput,
+  actorUser?: User | null,
+): Promise<BankAccountEntry> {
+  const bankName = clampStr(input.bankName, 80);
+  const accountType: 'ahorros' | 'corriente' =
+    input.accountType === 'corriente' ? 'corriente' : 'ahorros';
+  const accountNumber = clampStr(input.accountNumber, BLUEPRINT_LIMITS.bankAccountNumberMax);
+  const accountHolder = clampStr(input.accountHolder, BLUEPRINT_LIMITS.paymentTextMax);
+  const holderId = clampStr(input.holderId, BLUEPRINT_LIMITS.bankHolderIdMax);
+  const email = clampStr(input.email, 200);
+  const transferNote = clampStr(input.transferNote, BLUEPRINT_LIMITS.bankTransferNoteMax);
+  const active = Boolean(input.active);
+
+  if (bankName.length < 2) {
+    throw new Error('Selecciona o escribe el nombre del banco o cooperativa.');
+  }
+  if (accountNumber.replace(/\D/g, '').length < 6) {
+    throw new Error('Ingresa un número de cuenta válido (mínimo 6 dígitos).');
+  }
+  if (accountHolder.length < 2) {
+    throw new Error('Ingresa el nombre completo del titular de la cuenta.');
+  }
+  if (holderId.replace(/\D/g, '').length < 10) {
+    throw new Error('Ingresa una cédula (10 dígitos) o RUC (13 dígitos) válido.');
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('El correo para comprobantes no tiene un formato válido.');
+  }
+
+  const isEdit = Boolean(input.id);
+  const bankId = isEdit
+    ? String(input.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128)
+    : generateSafeId('bank');
+  const path = `paymentConfig/public/bankAccounts/${bankId}`;
+  const ref = doc(db, 'paymentConfig', 'public', 'bankAccounts', bankId);
+
+  try {
+    if (isEdit) {
+      await updateDoc(ref, {
+        bankName,
+        accountType,
+        accountNumber,
+        accountHolder,
+        holderId,
+        email,
+        transferNote,
+        active,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        bankName,
+        accountType,
+        accountNumber,
+        accountHolder,
+        holderId,
+        email,
+        transferNote,
+        active,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await logSecurityEvent(actorUser ?? null, {
+      eventType: 'payment_config_updated',
+      severity: 'warning',
+      targetUid: actorUser?.uid || '',
+      detail: `${isEdit ? 'Cuenta bancaria actualizada' : 'Cuenta bancaria agregada'}: ${bankName} (${accountType}, ${active ? 'activa' : 'oculta'}).`,
+    });
+    const now = Date.now();
+    return {
+      id: bankId,
+      bankName,
+      accountType,
+      accountNumber,
+      accountHolder,
+      holderId,
+      email,
+      transferNote,
+      active,
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteBankAccountAdmin(
+  bankId: string,
+  bankName: string,
+  actorUser?: User | null,
+): Promise<void> {
+  const safeId = bankId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const path = `paymentConfig/public/bankAccounts/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'paymentConfig', 'public', 'bankAccounts', safeId));
+    await logSecurityEvent(actorUser ?? null, {
+      eventType: 'payment_config_updated',
+      severity: 'warning',
+      targetUid: actorUser?.uid || '',
+      detail: `Cuenta bancaria eliminada: ${clampStr(bankName, 80)}.`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Order Payment Proofs (/orderPayments/{orderId})
+// ---------------------------------------------------------------------------
+function mapOrderPaymentDoc(id: string, data: Record<string, unknown>): OrderPaymentRecord {
+  const rawStatus = String(data.status ?? 'pending_payment');
+  const status: OrderPaymentStatus =
+    rawStatus === 'submitted' || rawStatus === 'verified' || rawStatus === 'rejected'
+      ? rawStatus
+      : 'pending_payment';
+  return {
+    orderId: String(data.orderId ?? id),
+    orderCode: String(data.orderCode ?? ''),
+    userId: String(data.userId ?? ''),
+    method: (data.method as PaymentMethod) ?? 'transferencia',
+    status,
+    amountUsd: Number(data.amountUsd ?? 0),
+    referenceCode: String(data.referenceCode ?? ''),
+    payerName: String(data.payerName ?? ''),
+    receiptNote: String(data.receiptNote ?? ''),
+    reviewedBy: String(data.reviewedBy ?? ''),
+    reviewNote: String(data.reviewNote ?? ''),
+    createdAtMs: tsToMs(data.createdAt),
+    updatedAtMs: tsToMs(data.updatedAt),
+  };
+}
+
+export async function fetchUserOrderPayments(
+  uid: string,
+): Promise<Record<string, OrderPaymentRecord>> {
+  const path = 'orderPayments';
+  try {
+    const q = query(collection(db, path), where('userId', '==', uid), limit(50));
+    const snap = await getDocs(q);
+    const map: Record<string, OrderPaymentRecord> = {};
+    snap.docs.forEach((d) => {
+      map[d.id] = mapOrderPaymentDoc(d.id, d.data());
+    });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function fetchAllOrderPaymentsAdmin(): Promise<Record<string, OrderPaymentRecord>> {
+  const path = 'orderPayments';
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    const map: Record<string, OrderPaymentRecord> = {};
+    snap.docs.forEach((d) => {
+      map[d.id] = mapOrderPaymentDoc(d.id, d.data());
+    });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function submitOrderPaymentProof(
+  user: User,
+  input: {
+    order: Order;
+    method: PaymentMethod;
+    referenceCode: string;
+    payerName: string;
+    receiptNote: string;
+  },
+): Promise<OrderPaymentRecord> {
+  if (!user.emailVerified) {
+    throw new Error('Verifica tu correo antes de registrar un comprobante de pago.');
+  }
+  const referenceCode = clampStr(input.referenceCode, BLUEPRINT_LIMITS.paymentRefMax);
+  const payerName = clampStr(input.payerName, BLUEPRINT_LIMITS.paymentTextMax);
+  const receiptNote = clampStr(input.receiptNote, BLUEPRINT_LIMITS.paymentReviewNoteMax);
+
+  if (referenceCode.length < 3) {
+    throw new Error('Escribe el número o código de comprobante (mínimo 3 caracteres).');
+  }
+
+  const ref = doc(db, 'orderPayments', input.order.id);
+  const path = `orderPayments/${input.order.id}`;
+
+  try {
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const existingData = existingSnap.data();
+      if (existingData.status === 'verified') {
+        throw new Error('Este pago ya fue verificado y no necesita cambios.');
+      }
+      await updateDoc(ref, {
+        method: input.method,
+        status: 'submitted',
+        referenceCode,
+        payerName,
+        receiptNote,
+        reviewedBy: '',
+        reviewNote: '',
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        orderId: input.order.id,
+        orderCode: input.order.orderCode,
+        userId: user.uid,
+        method: input.method,
+        status: 'submitted',
+        amountUsd: Math.round(input.order.totalMxn * 100) / 100,
+        referenceCode,
+        payerName,
+        receiptNote,
+        reviewedBy: '',
+        reviewNote: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    void emitAdminNotificationNonBlocking(user, {
+      type: 'order',
+      customerName: payerName || input.order.recipientName || user.displayName || 'Cliente',
+      customerPhone: input.order.phone,
+      referenceCode: input.order.orderCode,
+      title: `Comprobante enviado #${input.order.orderCode}`,
+      message: `Pago reportado (${input.method}) por $${input.order.totalMxn.toFixed(2)}. Ref: ${referenceCode}.${receiptNote ? ` Nota: ${receiptNote}` : ''}`,
+      productName: input.order.itemsSummary.slice(0, 120),
+      amountUsd: input.order.totalMxn,
+    });
+
+    const now = Date.now();
+    return {
+      orderId: input.order.id,
+      orderCode: input.order.orderCode,
+      userId: user.uid,
+      method: input.method,
+      status: 'submitted',
+      amountUsd: input.order.totalMxn,
+      referenceCode,
+      payerName,
+      receiptNote,
+      reviewedBy: '',
+      reviewNote: '',
+      createdAtMs: existingSnap.exists() ? tsToMs(existingSnap.data().createdAt) : now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function reviewOrderPaymentAdmin(
+  adminUser: User,
+  orderId: string,
+  status: 'verified' | 'rejected',
+  reviewNote: string,
+): Promise<OrderPaymentRecord> {
+  const path = `orderPayments/${orderId}`;
+  const ref = doc(db, 'orderPayments', orderId);
+  const cleanNote = clampStr(reviewNote, BLUEPRINT_LIMITS.paymentReviewNoteMax);
+  const reviewer = clampStr(adminUser.email || '', 200);
+  try {
+    await updateDoc(ref, {
+      status,
+      reviewedBy: reviewer,
+      reviewNote: cleanNote,
+      updatedAt: serverTimestamp(),
+    });
+    const updatedSnap = await getDoc(ref);
+    if (!updatedSnap.exists()) {
+      throw new Error('No se encontró el registro de pago.');
+    }
+    const mapped = mapOrderPaymentDoc(orderId, updatedSnap.data());
+    await logSecurityEvent(adminUser, {
+      eventType: 'payment_reviewed',
+      severity: status === 'verified' ? 'info' : 'warning',
+      targetUid: mapped.userId,
+      detail: `Pago #${mapped.orderCode} (${mapped.method}) marcado como ${
+        status === 'verified' ? 'verificado' : 'rechazado'
+      }. Ref: ${mapped.referenceCode}.`,
+    });
+    return mapped;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

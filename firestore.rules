@@ -248,7 +248,7 @@ service cloud.firestore {
         data.postalCode is string && data.postalCode.size() >= 4 && data.postalCode.size() <= 10 &&
         data.postalCode.matches('^[0-9]{4,10}$') &&
         data.paymentMethod is string && data.paymentMethod.size() <= 24 &&
-        data.paymentMethod in ['contra_entrega', 'transferencia', 'tarjeta'] &&
+        data.paymentMethod in ['contra_entrega', 'deuna', 'transferencia', 'payphone', 'paypal', 'tarjeta'] &&
         data.trackingCode is string && data.trackingCode.size() <= 48 &&
         data.notes is string && data.notes.size() <= 300 &&
         data.createdAt is timestamp &&
@@ -427,7 +427,8 @@ service cloud.firestore {
           'signup_verified', 'login_success', 'password_reset_requested', 'address_locked',
           'console_unlocked', 'console_locked', 'console_unlock_failed',
           'console_password_set', 'console_password_rotated',
-          'pii_revealed', 'account_status_changed', 'admin_role_changed'
+          'pii_revealed', 'account_status_changed', 'admin_role_changed',
+          'payment_config_updated', 'payment_reviewed'
         ] &&
         data.severity is string && data.severity.size() <= 16 &&
         data.severity in ['info', 'warning', 'critical'] &&
@@ -450,6 +451,98 @@ service cloud.firestore {
         data.iterations is int && data.iterations >= 100000 && data.iterations <= 600000 &&
         isValidId(data.createdBy) &&
         isValidId(data.updatedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentConfig(data) {
+      return data.keys().hasAll([
+          'cashOnDeliveryEnabled', 'deunaEnabled', 'deunaHolder', 'deunaPhone', 'deunaLink', 'deunaQrUrl',
+          'bankTransferEnabled', 'bankName', 'bankAccountType', 'bankAccountNumber', 'bankAccountHolder',
+          'bankHolderId', 'bankEmail', 'payphoneEnabled', 'payphoneLink', 'payphoneNote',
+          'paypalEnabled', 'paypalLink', 'paypalNote', 'cardLinkEnabled', 'cardLinkUrl',
+          'cardLinkLabel', 'digitalInstructions', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'cashOnDeliveryEnabled', 'deunaEnabled', 'deunaHolder', 'deunaPhone', 'deunaLink', 'deunaQrUrl',
+          'bankTransferEnabled', 'bankName', 'bankAccountType', 'bankAccountNumber', 'bankAccountHolder',
+          'bankHolderId', 'bankEmail', 'payphoneEnabled', 'payphoneLink', 'payphoneNote',
+          'paypalEnabled', 'paypalLink', 'paypalNote', 'cardLinkEnabled', 'cardLinkUrl',
+          'cardLinkLabel', 'digitalInstructions', 'updatedAt'
+        ]) &&
+        data.cashOnDeliveryEnabled is bool &&
+        data.deunaEnabled is bool &&
+        data.deunaHolder is string && data.deunaHolder.size() <= 120 &&
+        data.deunaPhone is string && data.deunaPhone.size() <= 25 &&
+        data.deunaLink is string && data.deunaLink.size() <= 300 && data.deunaLink.matches('^(|https://.+)$') &&
+        data.deunaQrUrl is string && data.deunaQrUrl.size() <= 500 &&
+        data.deunaQrUrl.matches('^(|https://.+|/fb-img/[a-zA-Z0-9_\\-]+)$') &&
+        data.bankTransferEnabled is bool &&
+        data.bankName is string && data.bankName.size() <= 80 &&
+        data.bankAccountType is string && data.bankAccountType in ['ahorros', 'corriente'] &&
+        data.bankAccountNumber is string && data.bankAccountNumber.size() <= 40 &&
+        data.bankAccountHolder is string && data.bankAccountHolder.size() <= 120 &&
+        data.bankHolderId is string && data.bankHolderId.size() <= 20 &&
+        data.bankEmail is string && data.bankEmail.size() <= 200 &&
+        data.payphoneEnabled is bool &&
+        data.payphoneLink is string && data.payphoneLink.size() <= 300 && data.payphoneLink.matches('^(|https://.+)$') &&
+        data.payphoneNote is string && data.payphoneNote.size() <= 160 &&
+        data.paypalEnabled is bool &&
+        data.paypalLink is string && data.paypalLink.size() <= 300 && data.paypalLink.matches('^(|https://.+)$') &&
+        data.paypalNote is string && data.paypalNote.size() <= 160 &&
+        data.cardLinkEnabled is bool &&
+        data.cardLinkUrl is string && data.cardLinkUrl.size() <= 300 && data.cardLinkUrl.matches('^(|https://.+)$') &&
+        data.cardLinkLabel is string && data.cardLinkLabel.size() <= 80 &&
+        data.digitalInstructions is string && data.digitalInstructions.size() <= 400 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBankAccount(data) {
+      return data.keys().hasAll([
+          'bankName', 'accountType', 'accountNumber', 'accountHolder',
+          'holderId', 'email', 'transferNote', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bankName', 'accountType', 'accountNumber', 'accountHolder',
+          'holderId', 'email', 'transferNote', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 80 &&
+        data.accountType is string && data.accountType in ['ahorros', 'corriente'] &&
+        data.accountNumber is string && data.accountNumber.size() >= 6 && data.accountNumber.size() <= 40 &&
+        data.accountHolder is string && data.accountHolder.size() >= 2 && data.accountHolder.size() <= 120 &&
+        data.holderId is string && data.holderId.size() >= 10 && data.holderId.size() <= 20 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.transferNote is string && data.transferNote.size() <= 160 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderPaymentRecord(data, orderId) {
+      return data.keys().hasAll([
+          'orderId', 'orderCode', 'userId', 'method', 'status', 'amountUsd',
+          'referenceCode', 'payerName', 'receiptNote', 'reviewedBy', 'reviewNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'orderCode', 'userId', 'method', 'status', 'amountUsd',
+          'referenceCode', 'payerName', 'receiptNote', 'reviewedBy', 'reviewNote',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.orderId is string && data.orderId == orderId && isValidId(data.orderId) &&
+        data.orderCode is string && data.orderCode.size() >= 7 && data.orderCode.size() <= 24 &&
+        data.orderCode.matches('^DT-[A-Z0-9]{4,12}$') &&
+        isValidId(data.userId) &&
+        data.method is string && data.method.size() <= 24 &&
+        data.method in ['contra_entrega', 'deuna', 'transferencia', 'payphone', 'paypal', 'tarjeta'] &&
+        data.status is string && data.status.size() <= 24 &&
+        data.status in ['pending_payment', 'submitted', 'verified', 'rejected'] &&
+        isPosNumber(data.amountUsd, 1000000) &&
+        data.referenceCode is string && data.referenceCode.size() <= 80 &&
+        data.payerName is string && data.payerName.size() <= 120 &&
+        data.receiptNote is string && data.receiptNote.size() <= 240 &&
+        data.reviewedBy is string && data.reviewedBy.size() <= 200 &&
+        data.reviewNote is string && data.reviewNote.size() <= 240 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -937,6 +1030,125 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'saltHex', 'hashHex', 'iterations', 'updatedBy', 'updatedAt'
         ]);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /paymentConfig/{docId} — Public Digital Payment Config (Admin-Write Only)
+    // -------------------------------------------------------------------------
+    match /paymentConfig/{docId} {
+      allow get: if isValidId(docId) && docId == 'public';
+      allow list: if false;
+
+      allow create: if isVerified() && isValidId(docId) && docId == 'public' &&
+        isValidPaymentConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerified() && isValidId(docId) && docId == 'public' &&
+        isValidPaymentConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'cashOnDeliveryEnabled', 'deunaEnabled', 'deunaHolder', 'deunaPhone', 'deunaLink', 'deunaQrUrl',
+          'bankTransferEnabled', 'bankName', 'bankAccountType', 'bankAccountNumber', 'bankAccountHolder',
+          'bankHolderId', 'bankEmail', 'payphoneEnabled', 'payphoneLink', 'payphoneNote',
+          'paypalEnabled', 'paypalLink', 'paypalNote', 'cardLinkEnabled', 'cardLinkUrl',
+          'cardLinkLabel', 'digitalInstructions', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /bankAccounts/{bankId} {
+        allow get: if isValidId(docId) && docId == 'public' && isValidId(bankId);
+        allow list: if isValidId(docId) && docId == 'public';
+
+        allow create: if isVerified() && isValidId(docId) && docId == 'public' && isValidId(bankId) &&
+          isValidBankAccount(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isAdmin();
+
+        allow update: if isVerified() && isValidId(docId) && docId == 'public' && isValidId(bankId) &&
+          isValidBankAccount(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isAdmin() &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'bankName', 'accountType', 'accountNumber', 'accountHolder',
+            'holderId', 'email', 'transferNote', 'active', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(docId) && docId == 'public' && isValidId(bankId) && isAdmin();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /orderPayments/{orderId} — Customer Payment Proofs (Admin-Verified Only)
+    // -------------------------------------------------------------------------
+    match /orderPayments/{orderId} {
+      allow get: if isVerified() && isValidId(orderId) && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        (
+          resource == null &&
+          exists(/databases/$(database)/documents/orders/$(orderId)) &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+        )
+      );
+
+      allow list: if isVerified() &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() && isValidId(orderId) &&
+        isValidOrderPaymentRecord(incoming(), orderId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        incoming().referenceCode.size() >= 3 &&
+        incoming().reviewedBy == '' &&
+        incoming().reviewNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/orders/$(orderId)) &&
+        get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid &&
+        get(/databases/$(database)/documents/orders/$(orderId)).data.orderCode == incoming().orderCode &&
+        get(/databases/$(database)/documents/orders/$(orderId)).data.totalMxn == incoming().amountUsd &&
+        get(/databases/$(database)/documents/orders/$(orderId)).data.status != 'cancelled';
+
+      allow update: if isVerified() && isValidId(orderId) &&
+        isValidOrderPaymentRecord(incoming(), orderId) &&
+        incoming().orderId == existing().orderId &&
+        incoming().orderCode == existing().orderCode &&
+        incoming().userId == existing().userId &&
+        incoming().amountUsd == existing().amountUsd &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin verifies or rejects payment
+          (
+            isAdmin() &&
+            incoming().status in ['verified', 'rejected'] &&
+            incoming().reviewedBy == request.auth.token.email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewedBy', 'reviewNote', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Order owner submits or corrects reference while not yet verified and order not cancelled
+          (
+            existing().userId == request.auth.uid &&
+            existing().status in ['pending_payment', 'submitted', 'rejected'] &&
+            incoming().status == 'submitted' &&
+            incoming().reviewedBy == '' &&
+            incoming().reviewNote == '' &&
+            incoming().referenceCode.size() >= 3 &&
+            exists(/databases/$(database)/documents/orders/$(orderId)) &&
+            get(/databases/$(database)/documents/orders/$(orderId)).data.status != 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'method', 'status', 'referenceCode', 'payerName', 'receiptNote',
+              'reviewedBy', 'reviewNote', 'updatedAt'
+            ])
+          )
+        );
 
       allow delete: if false;
     }

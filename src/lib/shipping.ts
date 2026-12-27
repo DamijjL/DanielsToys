@@ -70,17 +70,30 @@ export const PAYMENT_METHODS: Record<
   PaymentMethod,
   { label: string; detail: string }
 > = {
-  contra_entrega: {
-    label: 'Pago contra entrega (efectivo)',
-    detail: 'Pagas el total al recibir tu paquete verificado.',
+  deuna: {
+    label: 'Deuna! (Banco Pichincha / QR)',
+    detail: 'Pago inmediato desde tu app Deuna! con código QR, celular o enlace directo.',
   },
   transferencia: {
-    label: 'Transferencia bancaria / Deuna!',
-    detail: 'Te enviamos la cuenta (Pichincha, Guayaquil o Produbanco) en tu comprobante.',
+    label: 'Transferencia bancaria Ecuador',
+    detail:
+      'Banco Guayaquil, Pichincha, Produbanco, Pacífico, cooperativas y transferencias interbancarias.',
+  },
+  payphone: {
+    label: 'PayPhone (tarjeta o saldo)',
+    detail: 'Abre el enlace oficial de PayPhone para pagar al instante con tarjeta o saldo.',
+  },
+  paypal: {
+    label: 'PayPal (USD internacional)',
+    detail: 'Ideal si pagas con saldo PayPal o tarjeta desde el exterior.',
   },
   tarjeta: {
     label: 'Link de pago con tarjeta',
-    detail: 'Registro inmediato; confirmamos tu enlace seguro por correo o WhatsApp.',
+    detail: 'Paga con tu tarjeta de crédito o débito mediante enlace seguro.',
+  },
+  contra_entrega: {
+    label: 'Pago contra entrega (efectivo)',
+    detail: 'Pagas el total al recibir tu paquete verificado.',
   },
 };
 

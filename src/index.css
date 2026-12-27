@@ -34,6 +34,43 @@
     background-color: #061c45;
     color: #eef7ff;
     color-scheme: dark;
+    overflow-x: clip;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Automatic scaling by detected device profile (set by useDeviceProfile) */
+  html[data-device='mobile'] {
+    font-size: clamp(14px, 3.8vw, 15.5px);
+  }
+
+  html[data-device='tablet'] {
+    font-size: clamp(15px, 1.9vw, 16px);
+  }
+
+  html[data-device='laptop'] {
+    font-size: 16px;
+  }
+
+  html[data-device='desktop'] {
+    font-size: clamp(16px, 1.05vw, 17px);
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+
+  /* Comfortable touch targets & prevent iOS zoom on focused inputs */
+  html[data-input='touch'] input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  html[data-input='touch'] select,
+  html[data-input='touch'] textarea {
+    font-size: max(16px, 1rem);
+  }
+
+  html[data-input='touch'] button,
+  html[data-input='touch'] [role='tab'] {
+    touch-action: manipulation;
   }
 
   h1, h2, .font-display {
@@ -57,6 +94,19 @@
     outline: 2px solid #ff45a2;
     outline-offset: 2px;
   }
+}
+
+/* Fluid container width that adapts cleanly from phones up to wide desktops */
+.adaptive-shell {
+  width: 100%;
+  max-width: var(--app-max-width, 1280px);
+  margin-inline: auto;
+}
+
+/* Compact phone landscape polish */
+html[data-device='mobile'][data-orientation='landscape'] .mobile-compact-hero {
+  padding-top: 2rem;
+  padding-bottom: 2rem;
 }
 
 /* Único fondo blanco puro reservado exclusivamente para las fotografías de las figuras */

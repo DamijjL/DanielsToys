@@ -156,7 +156,7 @@ export function FloatingContactWidget({
   return (
     <div
       ref={containerRef}
-      className="fixed right-4 bottom-20 md:right-6 md:bottom-6 z-40 flex flex-col items-end gap-3"
+      className="fixed right-3 sm:right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:right-6 md:bottom-6 z-40 flex flex-col items-end gap-3"
     >
       {open && (
         <div
@@ -183,7 +183,7 @@ export function FloatingContactWidget({
             </button>
           </div>
 
-          <div className="p-4 space-y-2.5 max-h-[65vh] overflow-y-auto">
+          <div className="p-4 space-y-2.5 max-h-[min(65vh,calc(100dvh-10rem))] overflow-y-auto">
             {waUrl && (
               <div className="flex items-stretch gap-1.5">
                 <a

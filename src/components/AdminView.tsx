@@ -56,16 +56,19 @@ import {
   resolveImgBbBatch,
   resolveImgBbDirectUrl,
 } from '../lib/imageResolver';
+import { isDigitalPaymentMethod } from '../lib/payments';
 import {
   CUSTOM_REQUEST_STATUS_META,
   EDITION_PREFERENCE_META,
   formatDateTimeEs,
   formatMxn,
   ORDER_STATUS_META,
+  PAYMENT_METHODS,
 } from '../lib/shipping';
 import {
   BLUEPRINT_LIMITS,
   type AdminRecord,
+  type BankAccountEntry,
   type ConditionTag,
   type CustomerRecord,
   type CustomRequest,
@@ -74,15 +77,23 @@ import {
   type Franchise,
   type Order,
   type OrderStatus,
+  type PaymentConfig,
   type Product,
   type StoreSettings,
 } from '../types/store';
 import { AdminAlertsTab } from './AdminAlertsTab';
 import { AdminContactsTab } from './AdminContactsTab';
 import { ResilientImage } from './ResilientImage';
-import { SecurityConsoleTab } from './SecurityConsoleTab';
+import { SecurityConsoleTab, type ConsoleSubTab } from './SecurityConsoleTab';
 
-export type AdminSection = 'products' | 'orders' | 'requests' | 'customers' | 'alerts' | 'contacts' | 'console';
+export type AdminSection =
+  | 'products'
+  | 'orders'
+  | 'requests'
+  | 'customers'
+  | 'alerts'
+  | 'contacts'
+  | 'console';
 
 interface AdminViewProps {
   onCatalogUpdated: () => Promise<void>;
@@ -91,6 +102,10 @@ interface AdminViewProps {
   notifications: AdminNotification[];
   storeSettings: StoreSettings;
   onStoreSettingsUpdated: (next: StoreSettings) => void;
+  paymentConfig: PaymentConfig;
+  onPaymentConfigUpdated: (next: PaymentConfig) => void;
+  bankAccounts: BankAccountEntry[];
+  onBankAccountsUpdated: (next: BankAccountEntry[]) => void;
   initialSection?: AdminSection;
   initialSectionKey?: number;
 }
@@ -138,6 +153,10 @@ export function AdminView({
   notifications,
   storeSettings,
   onStoreSettingsUpdated,
+  paymentConfig,
+  onPaymentConfigUpdated,
+  bankAccounts,
+  onBankAccountsUpdated,
   initialSection = 'products',
   initialSectionKey = 0,
 }: AdminViewProps) {
@@ -152,6 +171,8 @@ export function AdminView({
 
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [consoleSubTab, setConsoleSubTab] = useState<ConsoleSubTab>('analysis');
+  const [consoleSubTabKey, setConsoleSubTabKey] = useState(0);
   const [requests, setRequests] = useState<CustomRequest[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
@@ -625,6 +646,12 @@ export function AdminView({
     }
   };
 
+  const openConsolePayments = () => {
+    setConsoleSubTab('payments');
+    setConsoleSubTabKey((k) => k + 1);
+    setSection('console');
+  };
+
   const handleSaveRequest = async (requestId: string) => {
     const draft = requestDrafts[requestId];
     if (!draft) return;
@@ -891,8 +918,15 @@ export function AdminView({
         <SecurityConsoleTab
           currentUser={currentUser}
           products={products}
+          orders={orders}
+          paymentConfig={paymentConfig}
+          onPaymentConfigUpdated={onPaymentConfigUpdated}
+          bankAccounts={bankAccounts}
+          onBankAccountsUpdated={onBankAccountsUpdated}
           storeSettings={storeSettings}
           notifications={notifications}
+          initialSubTab={consoleSubTab}
+          initialSubTabKey={consoleSubTabKey}
           onFlash={flash}
           onError={setErrorMsg}
         />
@@ -1736,6 +1770,29 @@ export function AdminView({
                       </button>
                     </div>
                   </div>
+
+                  {isDigitalPaymentMethod(o.paymentMethod) && (
+                    <div className="rounded-lg border border-[#1d4da6] bg-[#08204f] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                      <span className="text-[#d4efff] font-medium">
+                        Pago digital:{' '}
+                        <strong className="text-[#eef7ff]">
+                          {PAYMENT_METHODS[o.paymentMethod].label}
+                        </strong>
+                        {' · '}
+                        <span className="text-[#96c9f7]">
+                          Revisión y comprobantes protegidos en la Consola
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={openConsolePayments}
+                        className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-[#111111] hover:bg-[#1f1f1f] border border-[#3a3a3a] text-[#ff5cae] font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Abrir en Consola → Pagos</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })

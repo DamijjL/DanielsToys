@@ -18,7 +18,7 @@ export function Footer({ onNavigate, onOpenCart, isAdmin, storeSettings }: Foote
 
   return (
     <footer className="mt-auto bg-[#05173b] text-[#cfeaff] border-t-2 border-[#d90b74]/75">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 md:py-12">
+      <div className="max-w-[var(--app-max-width,1280px)] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10 md:py-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/10">
           <div className="md:col-span-5 space-y-3">
             <span className="inline-block font-display text-xl font-black italic tracking-tight pr-1">
