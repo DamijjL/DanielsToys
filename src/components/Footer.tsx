@@ -30,7 +30,7 @@ export function Footer({ onNavigate, onOpenCart, isAdmin, storeSettings }: Foote
               </span>
             </span>
             <p className="text-xs sm:text-sm text-[#b0d5f5] leading-relaxed max-w-sm">
-              Figuras coleccionables de anime con empaque reforzado para vitrina y seguimiento de envío en todo Ecuador.
+              Figuras coleccionables de anime con seguimiento de envío en Ecuador.
             </p>
             {storeSettings.demoMode && (
               <p className="text-xs text-[#5cd1ff]">

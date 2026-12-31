@@ -9,7 +9,6 @@ import {
   LogIn,
   MessageCircle,
   Package,
-  ShieldCheck,
   Truck,
   User as UserIcon,
   Wallet,
@@ -166,7 +165,7 @@ export function HomeOverview({
     {
       id: 'envios',
       title: 'Envíos',
-      meta: '24 provincias · Tarifas claras',
+      meta: 'Tarifas por región',
       description: 'Calcula costo y tiempo por código postal para Sierra, Costa, Amazonía y Galápagos.',
       action: 'Calcular envío',
       icon: Truck,
@@ -252,24 +251,12 @@ export function HomeOverview({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-[#1e4fa8]">
-        <div className="flex items-start gap-3.5">
-          <ShieldCheck className="w-5 h-5 text-[#5cd1ff] shrink-0 mt-0.5" strokeWidth={1.75} />
-          <div>
-            <h3 className="font-display text-sm font-bold text-[#eef7ff]">
-              Empaque para coleccionistas
-            </h3>
-            <p className="text-xs text-[#a6d2fa] leading-relaxed mt-1">
-              Doble caja, burbuja de alta densidad y esquineros rígidos para proteger cada sello.
-            </p>
-          </div>
-        </div>
-
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-8 border-t border-[#1e4fa8]">
         <div className="flex items-start gap-3.5">
           <Truck className="w-5 h-5 text-[#5cd1ff] shrink-0 mt-0.5" strokeWidth={1.75} />
           <div>
             <h3 className="font-display text-sm font-bold text-[#eef7ff]">
-              Cobertura en las 24 provincias
+              Envíos a nivel nacional
             </h3>
             <p className="text-xs text-[#a6d2fa] leading-relaxed mt-1">
               Despachos por Servientrega, Urbano y Tramaco con número de guía en tu historial.
@@ -281,10 +268,10 @@ export function HomeOverview({
           <Wallet className="w-5 h-5 text-[#5cd1ff] shrink-0 mt-0.5" strokeWidth={1.75} />
           <div>
             <h3 className="font-display text-sm font-bold text-[#eef7ff]">
-              Pagos flexibles en USD
+              Pagos por transferencia en USD
             </h3>
             <p className="text-xs text-[#a6d2fa] leading-relaxed mt-1">
-              Transferencia bancaria, Deuna!, tarjeta o contra entrega según tu ciudad.
+              Transferencias bancarias directas e interbancarias en Ecuador.
             </p>
           </div>
         </div>

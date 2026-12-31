@@ -37,7 +37,7 @@ export const SHIPPING_ZONES: Record<
   },
   extendida: {
     label: 'Región Insular (Galápagos)',
-    statesHint: 'Santa Cruz, San Cristóbal e Isabela · envío aéreo asegurado',
+    statesHint: 'Santa Cruz, San Cristóbal e Isabela · envío aéreo',
     baseStandard: 15,
     baseExpress: 22,
     daysStandard: '3–5 días hábiles',
@@ -50,8 +50,8 @@ export const SHIPPING_METHODS: Record<
   { label: string; subtitle: string; carrier: string }
 > = {
   estandar: {
-    label: 'Envío estándar asegurado',
-    subtitle: 'Doble corrugado + burbuja de alta densidad y guía rastreable.',
+    label: 'Envío estándar',
+    subtitle: 'Despacho nacional con guía rastreable.',
     carrier: 'Servientrega / Urbano',
   },
   express: {
@@ -109,7 +109,7 @@ export const ORDER_STATUS_META: Record<
   },
   packing: {
     label: 'Empacando',
-    description: 'Protegiendo cada caja con esquineros y burbuja.',
+    description: 'Preparando tu pedido para el despacho.',
     stepIndex: 1,
     textClass: 'text-[#67e8f9]',
   },

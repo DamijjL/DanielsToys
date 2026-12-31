@@ -99,6 +99,13 @@ export interface AdminRecord {
   createdAtMs: number;
 }
 
+export interface AdminEmailRecord {
+  email: string;
+  label: string;
+  grantedBy: string;
+  createdAtMs: number;
+}
+
 export interface OrderItem {
   id: string;
   orderId: string;
@@ -409,4 +416,8 @@ export const BLUEPRINT_LIMITS = {
   bankAccountNumberMax: 40,
   bankHolderIdMax: 20,
   bankTransferNoteMax: 160,
+  adminEmailMin: 5,
+  adminEmailMax: 200,
+  adminEmailLabelMax: 80,
+  adminEmailPattern: /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/,
 } as const;

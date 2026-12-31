@@ -3,7 +3,7 @@ import type { StoreSettings } from '../types/store';
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   ownerName: 'Daniels Toys',
   whatsappPhone: '',
-  contactEmail: 'miku.galactic@gmail.com',
+  contactEmail: 'damijdvv@gmail.com',
   reservationNote:
     'Para reservar y confirmar cualquier figura, contáctate directamente con el dueño. Todo pedido o reserva también notifica al instante a nuestro equipo.',
   demoMode: true,

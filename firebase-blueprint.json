@@ -23,6 +23,34 @@
       },
       "required": ["email", "grantedBy", "createdAt"]
     },
+    "AdminEmailRecord": {
+      "title": "AdminEmailRecord",
+      "description": "Trusted administrator grant document keyed by lowercased verified email address, enabling full Admin Panel and Security Console access immediately upon sign-in.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "label", "grantedBy", "createdAt"]
+    },
     "Product": {
       "title": "Product",
       "description": "Anime collectible figure listed in the Daniels Toys storefront catalog.",
@@ -1197,6 +1225,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Stores verified administrator UIDs for catalog and order management."
+    },
+    "/adminEmails/{emailDoc}": {
+      "schema": { "$ref": "#/entities/AdminEmailRecord" },
+      "description": "Stores verified administrator email addresses (lowercased) granted full access to the Admin Panel and Security Console. Managed strictly by bootstrapped owner emails."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },

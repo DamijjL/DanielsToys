@@ -36,14 +36,28 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidEmailDocId(id) {
+      return id is string &&
+        id.size() >= 5 &&
+        id.size() <= 200 &&
+        id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
     function isBootstrappedAdmin() {
       return isVerified() &&
-        request.auth.token.email in ['miku.galactic@gmail.com', 'damijdvv@gmail.com'];
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'damijdvv@gmail.com';
     }
 
     function isAdmin() {
       return isBootstrappedAdmin() || (
-        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        isVerified() && (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+          (
+            request.auth.token.email is string &&
+            exists(/databases/$(database)/documents/adminEmails/$(request.auth.token.email.lower()))
+          )
+        )
       );
     }
 
@@ -74,6 +88,17 @@ service cloud.firestore {
       return data.keys().hasAll(['email', 'grantedBy', 'createdAt']) &&
         data.keys().hasOnly(['email', 'grantedBy', 'createdAt']) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.grantedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminEmailRecord(data, emailDoc) {
+      return data.keys().hasAll(['email', 'label', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'label', 'grantedBy', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.email == emailDoc &&
+        data.label is string && data.label.size() <= 80 &&
         data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
         data.grantedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.createdAt is timestamp;
@@ -559,6 +584,23 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /adminEmails/{emailDoc} — Full-Access Admin Allowlist by Verified Email
+    // -------------------------------------------------------------------------
+    match /adminEmails/{emailDoc} {
+      allow get: if isVerified() && isValidEmailDocId(emailDoc) && (
+        (request.auth.token.email is string && request.auth.token.email.lower() == emailDoc) ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isBootstrappedAdmin() && isValidEmailDocId(emailDoc) &&
+        isValidAdminEmailRecord(incoming(), emailDoc) &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidEmailDocId(emailDoc);
     }
 
     // -------------------------------------------------------------------------

@@ -26,14 +26,20 @@ export const ECUADOR_BANKS: readonly string[] = [
   OTHER_BANK_OPTION,
 ];
 
+/**
+ * Fase de desarrollo: únicamente los pagos por transferencia bancaria se muestran
+ * y aceptan en la tienda. Cambia a `false` cuando quieras reactivar los demás métodos.
+ */
+export const ONLY_BANK_TRANSFER_LIVE = true;
+
 export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
-  cashOnDeliveryEnabled: true,
+  cashOnDeliveryEnabled: false,
   deunaEnabled: false,
   deunaHolder: '',
   deunaPhone: '',
   deunaLink: '',
   deunaQrUrl: '',
-  bankTransferEnabled: false,
+  bankTransferEnabled: true,
   bankName: '',
   bankAccountType: 'ahorros',
   bankAccountNumber: '',
@@ -221,6 +227,9 @@ export function getEnabledPaymentMethods(
   config: PaymentConfig,
   extraBanks: BankAccountEntry[] = [],
 ): PaymentMethod[] {
+  if (ONLY_BANK_TRANSFER_LIVE) {
+    return ['transferencia'];
+  }
   const list: PaymentMethod[] = [];
   if (config.deunaEnabled && hasConfiguredDeunaDetails(config)) {
     list.push('deuna');
@@ -242,7 +251,7 @@ export function getEnabledPaymentMethods(
   }
   // Safe fallback so checkout never shows an empty list
   if (list.length === 0) {
-    return ['contra_entrega'];
+    return ['transferencia'];
   }
   return list;
 }
@@ -251,6 +260,9 @@ export function countActiveDigitalMethods(
   config: PaymentConfig,
   extraBanks: BankAccountEntry[] = [],
 ): number {
+  if (ONLY_BANK_TRANSFER_LIVE) {
+    return config.bankTransferEnabled && hasConfiguredBankDetails(config, extraBanks) ? 1 : 0;
+  }
   let count = 0;
   if (config.deunaEnabled && hasConfiguredDeunaDetails(config)) count++;
   if (config.bankTransferEnabled && hasConfiguredBankDetails(config, extraBanks)) count++;

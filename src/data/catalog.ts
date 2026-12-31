@@ -142,7 +142,7 @@ export const COLLECTOR_REVIEWS = [
     role: 'Coleccionista de Dragon Ball',
     city: 'Guayaquil, Guayas',
     quote:
-      'Antes pedía en tiendas donde las cajas llegaban aplastadas. Con Daniels Toys la estatua del dragón vino con esquineros y doble burbuja, intacta en 24 horas por Servientrega.',
+      'Antes pedía en tiendas donde las cajas llegaban maltratadas. Con Daniels Toys la estatua del dragón llegó intacta y dentro del tiempo estimado.',
   },
   {
     id: 'rev-2',
@@ -158,6 +158,6 @@ export const COLLECTOR_REVIEWS = [
     role: 'Coleccionista de escalas 1/7 y 1/8',
     city: 'Quito, Pichincha',
     quote:
-      'La pintura y los acabados del Pilar de la Llama superaron mis expectativas. Pedí pago contra entrega y llegó puntual dentro de la ventana estimada.',
+      'La pintura y los acabados del Pilar de la Llama superaron mis expectativas. Pagué por transferencia bancaria y llegó puntual dentro de la ventana estimada.',
   },
 ];

@@ -59,7 +59,7 @@ export function ShippingSection({
         {/* Heading */}
         <div className="max-w-2xl">
           <p className="text-xs font-semibold text-[#5cd1ff] tracking-wide mb-1.5">
-            Cobertura nacional y empaque de colección
+            Cobertura nacional y cálculo de envío
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#eef7ff] tracking-tight mb-3">
             Envíos seguros para tus cajas
@@ -193,25 +193,25 @@ export function ShippingSection({
             </div>
           </div>
 
-          {/* Packaging Standards */}
+          {/* Shipping Process */}
           <div className="lg:col-span-5 flex flex-col gap-6">
             <div className="bg-[#0c2d6e] border border-[#2157b3] rounded-xl p-6 sm:p-7 flex-1 space-y-5">
               <h3 className="font-display text-lg font-bold text-[#eef7ff]">
-                Cómo protegemos tu figura
+                Cómo coordinamos tu envío
               </h3>
               <ul className="space-y-4 text-sm text-[#c4e5ff]">
                 <li className="flex items-start gap-3">
                   <Box className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-1" />
                   <span>
-                    <strong className="text-[#eef7ff]">Caja rígida doble corrugado</strong>{' '}
-                    con espacio de amortiguación alrededor del empaque original.
+                    <strong className="text-[#eef7ff]">Revisión previa al despacho</strong>{' '}
+                    para confirmar que tu figura y dirección sean correctas.
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
                   <ShieldCheck className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-1" />
                   <span>
-                    <strong className="text-[#eef7ff]">Doble capa de burbuja y esquineros</strong>{' '}
-                    para evitar abolladuras en el traslado terrestre o aéreo.
+                    <strong className="text-[#eef7ff]">Confirmación de pago</strong>{' '}
+                    por transferencia bancaria antes de preparar el envío.
                   </span>
                 </li>
                 <li className="flex items-start gap-3">
@@ -224,8 +224,8 @@ export function ShippingSection({
                 <li className="flex items-start gap-3">
                   <CheckCircle2 className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-1" />
                   <span>
-                    <strong className="text-[#eef7ff]">Garantía de entrega</strong>{' '}
-                    ante extravío o daño severo documentado al abrir el paquete.
+                    <strong className="text-[#eef7ff]">Seguimiento directo</strong>{' '}
+                    por tu historial de pedidos y canales oficiales de atención.
                   </span>
                 </li>
               </ul>

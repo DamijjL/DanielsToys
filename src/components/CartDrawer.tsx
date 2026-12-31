@@ -133,7 +133,7 @@ export function CartDrawer({
   const [postalCode, setPostalCode] = useState('');
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    () => enabledPaymentMethods[0] ?? 'contra_entrega',
+    () => enabledPaymentMethods[0] ?? 'transferencia',
   );
   const [saveAddress, setSaveAddress] = useState(true);
 
@@ -148,7 +148,7 @@ export function CartDrawer({
 
   useEffect(() => {
     if (!enabledPaymentMethods.includes(paymentMethod)) {
-      setPaymentMethod(enabledPaymentMethods[0] ?? 'contra_entrega');
+      setPaymentMethod(enabledPaymentMethods[0] ?? 'transferencia');
     }
   }, [enabledPaymentMethods, paymentMethod]);
 
@@ -768,8 +768,7 @@ export function CartDrawer({
                     Aviso importante antes de comprar
                   </p>
                   <p className="leading-relaxed">
-                    <strong>Guarda capturas de pantalla de tus comprobantes de pago</strong>{' '}
-                    (Deuna!, transferencia, PayPhone, PayPal o recibo de tarjeta), el{' '}
+                    <strong>Guarda captura de pantalla de tu comprobante de transferencia bancaria</strong>, el{' '}
                     <strong>número de referencia / transacción</strong> y tu{' '}
                     <strong>código de pedido</strong>. Verifica tus datos de envío antes de
                     confirmar y, al recibir tu paquete, graba un video corto abriendo la caja para

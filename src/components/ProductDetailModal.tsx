@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Heart, Minus, Plus, ShieldCheck, ShoppingBag, Truck, X } from 'lucide-react';
+import { Heart, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { normalizeFranchiseName } from '../lib/franchiseNormalize';
 import { formatMxn } from '../lib/shipping';
 import { BLUEPRINT_LIMITS, type Product, type ProductVariant } from '../types/store';
@@ -92,17 +92,6 @@ export function ProductDetailModal({
                   loading="eager"
                   className="w-full h-full object-cover brightness-[1.04]"
                 />
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-[#c7e7ff]">
-                <div className="flex items-start gap-2 bg-[#08204f] border border-[#1b4ba1] rounded-lg p-3">
-                  <ShieldCheck className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-0.5" />
-                  <span>Empaque rígido doble corrugado con esquineros.</span>
-                </div>
-                <div className="flex items-start gap-2 bg-[#08204f] border border-[#1b4ba1] rounded-lg p-3">
-                  <Truck className="w-4 h-4 text-[#5cd1ff] shrink-0 mt-0.5" />
-                  <span>Envíos asegurados a las 24 provincias de Ecuador.</span>
-                </div>
               </div>
             </div>
 

@@ -43,10 +43,17 @@ export {
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const ADMIN_BOOTSTRAP_EMAILS = [
-  'miku.galactic@gmail.com',
   'damijdvv@gmail.com',
 ] as const;
 export const ADMIN_BOOTSTRAP_EMAIL = ADMIN_BOOTSTRAP_EMAILS[0];
+export const ADMIN_BOOTSTRAP_ROLE_LABEL = 'Desarrollador · Mantenimiento y soporte técnico';
+export const ADMIN_BOOTSTRAP_ACCOUNTS = [
+  {
+    email: 'damijdvv@gmail.com',
+    role: 'Desarrollador · Mantenimiento y soporte técnico',
+    scope: 'Cuenta principal para mantenimiento, actualizaciones, soporte y gestión de accesos',
+  },
+] as const;
 
 export enum OperationType {
   CREATE = 'create',

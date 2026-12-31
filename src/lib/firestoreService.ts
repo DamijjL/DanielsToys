@@ -36,6 +36,7 @@ import {
   type AccountStatus,
   type AdminNotification,
   type AdminNotificationType,
+  type AdminEmailRecord,
   type AdminRecord,
   type BankAccountEntry,
   type CartItem,
@@ -99,13 +100,32 @@ function generateOrderCode(): string {
 
 export function isBootstrappedDeveloper(user: User | null): boolean {
   if (!user || !user.emailVerified || !user.email) return false;
-  return (ADMIN_BOOTSTRAP_EMAILS as readonly string[]).includes(user.email);
+  const normalized = user.email.trim().toLowerCase();
+  return (ADMIN_BOOTSTRAP_EMAILS as readonly string[]).some(
+    (entry) => entry.toLowerCase() === normalized,
+  );
 }
 
 export async function checkIsAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
   if (isBootstrappedDeveloper(user)) return true;
-  const path = `admins/${user.uid}`;
+
+  if (user.email) {
+    const normalizedEmail = user.email.trim().toLowerCase();
+    if (
+      normalizedEmail.length >= BLUEPRINT_LIMITS.adminEmailMin &&
+      normalizedEmail.length <= BLUEPRINT_LIMITS.adminEmailMax &&
+      BLUEPRINT_LIMITS.adminEmailPattern.test(normalizedEmail)
+    ) {
+      try {
+        const emailSnap = await getDoc(doc(db, 'adminEmails', normalizedEmail));
+        if (emailSnap.exists()) return true;
+      } catch {
+        // Fallback to UID-based admin check below
+      }
+    }
+  }
+
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
     return snap.exists();
@@ -1568,6 +1588,104 @@ export async function revokeAdminByUid(targetUid: string): Promise<void> {
   const path = `admins/${targetUid}`;
   try {
     await deleteDoc(doc(db, 'admins', targetUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchAdminEmailRecords(): Promise<AdminEmailRecord[]> {
+  const path = 'adminEmails';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(50)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          email: String(data.email ?? d.id),
+          label: String(data.label ?? ''),
+          grantedBy: String(data.grantedBy ?? ''),
+          createdAtMs: tsToMs(data.createdAt),
+        };
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function grantAdminByEmail(
+  rawEmail: string,
+  rawLabel = '',
+): Promise<AdminEmailRecord> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Sesión no activa.');
+  if (!isBootstrappedDeveloper(currentUser)) {
+    throw new Error('Solo las cuentas de soporte técnico y mantenimiento pueden agregar administradores.');
+  }
+  const cleanEmail = rawEmail.trim().toLowerCase();
+  if (
+    cleanEmail.length < BLUEPRINT_LIMITS.adminEmailMin ||
+    cleanEmail.length > BLUEPRINT_LIMITS.adminEmailMax ||
+    !BLUEPRINT_LIMITS.adminEmailPattern.test(cleanEmail)
+  ) {
+    throw new Error('Ingresa un correo electrónico válido (ejemplo: socio@gmail.com).');
+  }
+  if (
+    (ADMIN_BOOTSTRAP_EMAILS as readonly string[]).some(
+      (owner) => owner.toLowerCase() === cleanEmail,
+    )
+  ) {
+    throw new Error('Ese correo ya está registrado como soporte técnico y mantenimiento permanente.');
+  }
+  const cleanLabel = clampStr(rawLabel, BLUEPRINT_LIMITS.adminEmailLabelMax);
+  const path = `adminEmails/${cleanEmail}`;
+  try {
+    await setDoc(doc(db, 'adminEmails', cleanEmail), {
+      email: cleanEmail,
+      label: cleanLabel,
+      grantedBy: currentUser.uid,
+      createdAt: serverTimestamp(),
+    });
+    void logSecurityEvent(currentUser, {
+      eventType: 'admin_role_changed',
+      severity: 'critical',
+      targetUid: cleanEmail.slice(0, 128),
+      detail: `Acceso total otorgado por correo a ${cleanEmail}${cleanLabel ? ` (${cleanLabel})` : ''}.`,
+    });
+    return {
+      email: cleanEmail,
+      label: cleanLabel,
+      grantedBy: currentUser.uid,
+      createdAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function revokeAdminByEmail(rawEmail: string): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Sesión no activa.');
+  if (!isBootstrappedDeveloper(currentUser)) {
+    throw new Error('Solo las cuentas de soporte técnico y mantenimiento pueden quitar administradores.');
+  }
+  const cleanEmail = rawEmail.trim().toLowerCase();
+  if (
+    (ADMIN_BOOTSTRAP_EMAILS as readonly string[]).some(
+      (owner) => owner.toLowerCase() === cleanEmail,
+    )
+  ) {
+    throw new Error('No se puede quitar una cuenta de soporte técnico y mantenimiento.');
+  }
+  const path = `adminEmails/${cleanEmail}`;
+  try {
+    await deleteDoc(doc(db, 'adminEmails', cleanEmail));
+    void logSecurityEvent(currentUser, {
+      eventType: 'admin_role_changed',
+      severity: 'critical',
+      targetUid: cleanEmail.slice(0, 128),
+      detail: `Acceso total revocado para el correo ${cleanEmail}.`,
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

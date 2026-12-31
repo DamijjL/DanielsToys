@@ -578,7 +578,152 @@ export function AdminPaymentsTab({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div className="rounded-xl border border-[#38bdf8]/40 bg-[#071526] px-4 py-3 text-xs text-[#bae6fd] leading-relaxed">
+          <strong className="text-white">Modo actual: solo transferencia bancaria activa en la tienda.</strong>{' '}
+          Deuna!, PayPhone, PayPal, link de tarjeta y contra entrega siguen guardados abajo en{' '}
+          <strong>fase de desarrollo</strong> y están ocultos para los compradores.
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 items-start">
+          {/* Bank Transfer Ecuador (Active Live Method) */}
+          <section className="bg-[#070707] border border-[#222222] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3 border-b border-[#1f1f1f] pb-3">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#5cd1ff]" />
+                <h3 className="font-display text-base font-bold text-white">
+                  Transferencia bancaria (principal)
+                </h3>
+              </div>
+              <ToggleSwitch
+                checked={bankTransferEnabled}
+                onChange={setBankTransferEnabled}
+                label="Activar transferencia bancaria"
+              />
+            </div>
+
+            <p className="text-[11px] text-[#a3a3a3] leading-relaxed">
+              Acepta <strong className="text-white">Banco Guayaquil, Pichincha, Produbanco, Pacífico, cooperativas</strong> y transferencias interbancarias. Configura aquí tu cuenta principal y agrega más bancos en la sección de abajo.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">Banco</label>
+                <select
+                  value={primarySelectValue}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === OTHER_BANK_OPTION) {
+                      setBankName(isPrimaryKnownBank ? '' : bankName || 'Otro banco');
+                    } else {
+                      setBankName(val);
+                    }
+                  }}
+                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white focus:outline-none focus:border-[#ff45a2]"
+                >
+                  <option value="">Selecciona un banco...</option>
+                  {ECUADOR_BANKS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                {primarySelectValue === OTHER_BANK_OPTION && (
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={bankName === OTHER_BANK_OPTION ? '' : bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="Escribe el banco o cooperativa"
+                    className="w-full h-9 mt-2 px-3 rounded-lg border border-[#2a2a2a] bg-black text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
+                  />
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
+                  Tipo de cuenta
+                </label>
+                <select
+                  value={bankAccountType}
+                  onChange={(e) =>
+                    setBankAccountType(e.target.value === 'corriente' ? 'corriente' : 'ahorros')
+                  }
+                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white focus:outline-none focus:border-[#ff45a2]"
+                >
+                  <option value="ahorros">Ahorros</option>
+                  <option value="corriente">Corriente</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
+                  Número de cuenta
+                </label>
+                <input
+                  type="text"
+                  maxLength={BLUEPRINT_LIMITS.bankAccountNumberMax}
+                  value={bankAccountNumber}
+                  onChange={(e) => setBankAccountNumber(e.target.value)}
+                  placeholder="Ej. 0012345678"
+                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm font-mono text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
+                  Cédula / RUC
+                </label>
+                <input
+                  type="text"
+                  maxLength={BLUEPRINT_LIMITS.bankHolderIdMax}
+                  value={bankHolderId}
+                  onChange={(e) => setBankHolderId(e.target.value)}
+                  placeholder="Ej. 1712345678001"
+                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm font-mono text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">Titular</label>
+                <input
+                  type="text"
+                  maxLength={BLUEPRINT_LIMITS.paymentTextMax}
+                  value={bankAccountHolder}
+                  onChange={(e) => setBankAccountHolder(e.target.value)}
+                  placeholder="Nombre completo del titular"
+                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
+                  Correo para comprobante
+                </label>
+                <input
+                  type="email"
+                  maxLength={200}
+                  value={bankEmail}
+                  onChange={(e) => setBankEmail(e.target.value)}
+                  placeholder="pagos@danielstoys.com"
+                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#1f1f1f]">
+              <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
+                Instrucción general para transferencias
+              </label>
+              <textarea
+                rows={2}
+                maxLength={BLUEPRINT_LIMITS.paymentInstructionsMax}
+                value={digitalInstructions}
+                onChange={(e) => setDigitalInstructions(e.target.value)}
+                className="w-full p-3 rounded-lg border border-[#2a2a2a] bg-black text-xs sm:text-sm text-white leading-relaxed focus:outline-none focus:border-[#ff45a2]"
+              />
+            </div>
+          </section>
+
+          <details className="rounded-xl border border-[#242424] bg-[#050505] p-4">
+            <summary className="cursor-pointer text-xs sm:text-sm font-semibold text-[#a3a3a3] hover:text-white select-none">
+              Otros métodos en fase de desarrollo (ocultos en la tienda)
+            </summary>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start mt-4">
           {/* Deuna! */}
           <section className="bg-[#070707] border border-[#222222] rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3 border-b border-[#1f1f1f] pb-3">
@@ -690,127 +835,6 @@ export function AdminPaymentsTab({
                   onChange={(e) => setDeunaQrUrl(e.target.value)}
                   placeholder="O pega URL https:// de tu imagen QR"
                   className="w-full h-9 px-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-[11px] font-mono text-white placeholder:font-sans placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Bank Transfer Ecuador */}
-          <section className="bg-[#070707] border border-[#222222] rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between gap-3 border-b border-[#1f1f1f] pb-3">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[#5cd1ff]" />
-                <h3 className="font-display text-base font-bold text-white">
-                  Transferencia bancaria (principal)
-                </h3>
-              </div>
-              <ToggleSwitch
-                checked={bankTransferEnabled}
-                onChange={setBankTransferEnabled}
-                label="Activar transferencia bancaria"
-              />
-            </div>
-
-            <p className="text-[11px] text-[#a3a3a3] leading-relaxed">
-              Acepta <strong className="text-white">Banco Guayaquil, Pichincha, Produbanco, Pacífico, cooperativas</strong> y transferencias interbancarias. Configura aquí tu cuenta principal y agrega más bancos en la sección de abajo.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">Banco</label>
-                <select
-                  value={primarySelectValue}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === OTHER_BANK_OPTION) {
-                      setBankName(isPrimaryKnownBank ? '' : bankName || 'Otro banco');
-                    } else {
-                      setBankName(val);
-                    }
-                  }}
-                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white focus:outline-none focus:border-[#ff45a2]"
-                >
-                  <option value="">Selecciona un banco...</option>
-                  {ECUADOR_BANKS.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-                {primarySelectValue === OTHER_BANK_OPTION && (
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={bankName === OTHER_BANK_OPTION ? '' : bankName}
-                    onChange={(e) => setBankName(e.target.value)}
-                    placeholder="Escribe el banco o cooperativa"
-                    className="w-full h-9 mt-2 px-3 rounded-lg border border-[#2a2a2a] bg-black text-xs text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
-                  />
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
-                  Tipo de cuenta
-                </label>
-                <select
-                  value={bankAccountType}
-                  onChange={(e) =>
-                    setBankAccountType(e.target.value === 'corriente' ? 'corriente' : 'ahorros')
-                  }
-                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white focus:outline-none focus:border-[#ff45a2]"
-                >
-                  <option value="ahorros">Ahorros</option>
-                  <option value="corriente">Corriente</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
-                  Número de cuenta
-                </label>
-                <input
-                  type="text"
-                  maxLength={BLUEPRINT_LIMITS.bankAccountNumberMax}
-                  value={bankAccountNumber}
-                  onChange={(e) => setBankAccountNumber(e.target.value)}
-                  placeholder="Ej. 0012345678"
-                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm font-mono text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
-                  Cédula / RUC
-                </label>
-                <input
-                  type="text"
-                  maxLength={BLUEPRINT_LIMITS.bankHolderIdMax}
-                  value={bankHolderId}
-                  onChange={(e) => setBankHolderId(e.target.value)}
-                  placeholder="Ej. 1712345678001"
-                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm font-mono text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">Titular</label>
-                <input
-                  type="text"
-                  maxLength={BLUEPRINT_LIMITS.paymentTextMax}
-                  value={bankAccountHolder}
-                  onChange={(e) => setBankAccountHolder(e.target.value)}
-                  placeholder="Nombre completo del titular"
-                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
-                  Correo para comprobante
-                </label>
-                <input
-                  type="email"
-                  maxLength={200}
-                  value={bankEmail}
-                  onChange={(e) => setBankEmail(e.target.value)}
-                  placeholder="pagos@danielstoys.com"
-                  className="w-full h-10 px-3 rounded-lg border border-[#2a2a2a] bg-black text-sm text-white placeholder:text-[#666666] focus:outline-none focus:border-[#ff45a2]"
                 />
               </div>
             </div>
@@ -949,7 +973,7 @@ export function AdminPaymentsTab({
             </div>
           </section>
 
-          {/* Cash on delivery + general note */}
+          {/* Cash on delivery */}
           <section className="bg-[#070707] border border-[#222222] rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3 border-b border-[#1f1f1f] pb-3">
               <div className="flex items-center gap-2">
@@ -964,19 +988,12 @@ export function AdminPaymentsTab({
                 label="Activar pago contra entrega"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[#d4d4d4] mb-1">
-                Instrucción general para pagos digitales
-              </label>
-              <textarea
-                rows={3}
-                maxLength={BLUEPRINT_LIMITS.paymentInstructionsMax}
-                value={digitalInstructions}
-                onChange={(e) => setDigitalInstructions(e.target.value)}
-                className="w-full p-3 rounded-lg border border-[#2a2a2a] bg-black text-xs sm:text-sm text-white leading-relaxed focus:outline-none focus:border-[#ff45a2]"
-              />
-            </div>
+            <p className="text-[11px] text-[#737373]">
+              Oculto en la tienda mientras solo esté activa la transferencia bancaria.
+            </p>
           </section>
+            </div>
+          </details>
         </div>
 
         <div className="flex justify-end">

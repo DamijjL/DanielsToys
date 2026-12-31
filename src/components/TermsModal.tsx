@@ -74,7 +74,7 @@ export function TermsModal({ open, onClose, onAccept, ownerName }: TermsModalPro
               </p>
               <p className="text-xs leading-relaxed">
                 Antes y después de pagar, <strong>guarda capturas de pantalla claras</strong> de tu
-                transferencia, Deuna!, PayPhone, PayPal o recibo de tarjeta, junto con el{' '}
+                transferencia bancaria, junto con el{' '}
                 <strong>número de transacción</strong> y el <strong>código de pedido (#DT-...)</strong>.
                 Estos respaldos son indispensables para validar tu compra o resolver cualquier reclamo.
               </p>
@@ -100,9 +100,8 @@ export function TermsModal({ open, onClose, onAccept, ownerName }: TermsModalPro
             </h3>
             <ul className="list-disc pl-5 space-y-1 text-[#b5dcff]">
               <li>
-                En pagos digitales (Deuna!, transferencia bancaria, PayPhone, PayPal o link de
-                tarjeta), el pedido queda en estado <em>Pendiente</em> hasta que nuestro equipo
-                verifique el ingreso real del dinero.
+                En pagos por transferencia bancaria, el pedido queda en estado <em>Pendiente</em>{' '}
+                hasta que nuestro equipo verifique el ingreso real del dinero.
               </li>
               <li>
                 Es responsabilidad del comprador registrar el número de comprobante correcto y
@@ -127,7 +126,7 @@ export function TermsModal({ open, onClose, onAccept, ownerName }: TermsModalPro
               <span>Envíos y tiempos de entrega</span>
             </h3>
             <p className="text-[#b5dcff]">
-              Realizamos despachos a las 24 provincias de Ecuador. Los tiempos de entrega mostrados
+              Coordinamos despachos dentro de Ecuador. Los tiempos de entrega mostrados
               en la calculadora son estimados en días hábiles y comienzan a contar{' '}
               <strong className="text-white">una vez verificado el pago</strong>. Revisa que tu
               nombre, teléfono, dirección y código postal sean exactos; costos por reenvíos debido
